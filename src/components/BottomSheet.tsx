@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type ReactNode, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
+import {APP_CONTENT_ID, SHEET_LAYER_ID} from './MobileContainer';
 
 interface BottomSheetProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export function BottomSheet({
     let closedByBackGesture = false;
 
     // Hide the app behind the sheet from keyboard and screen readers.
-    const appRoot = document.getElementById('root');
+    const appRoot = document.getElementById(APP_CONTENT_ID);
     const wasInert = appRoot?.inert ?? false;
     if (appRoot) appRoot.inert = true;
 
@@ -114,8 +115,12 @@ export function BottomSheet({
     return null;
   }
 
+  const layer = document.getElementById(SHEET_LAYER_ID) ?? document.body;
+
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end justify-center">
+    // Fills the app frame (not the browser window), so the backdrop and
+    // sheet never spill past the app's edges on wide screens.
+    <div className="pointer-events-auto absolute inset-0 flex items-end">
       <button
         type="button"
         aria-label="Close"
@@ -128,14 +133,14 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={`relative max-h-[92dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-2.5 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] ${
+        className={`sheet-dome relative max-h-[92%] w-full overflow-y-auto overscroll-contain bg-white px-5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-[30px] shadow-[0_-10px_34px_rgba(0,0,0,0.14)] ${
           isClosing ? 'animate-sheet-down' : 'animate-sheet-up'
         }`}
       >
         <div aria-hidden="true" className="mx-auto h-1 w-10 rounded-full bg-border-subtle" />
-        {children}
+        <div className="mt-3">{children}</div>
       </div>
     </div>,
-    document.body,
+    layer,
   );
 }

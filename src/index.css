@@ -197,3 +197,14 @@
     animation-duration: 1ms;
   }
 }
+
+/*
+ * Domed sheet top: straight sides that rise in a smooth arch to a peak in
+ * the middle, where the grab handle sits. Elliptical corner radii (half the
+ * width across, --dome-height down) form one continuous curve.
+ */
+.sheet-dome {
+  --dome-height: 44px;
+  border-top-left-radius: 50% var(--dome-height);
+  border-top-right-radius: 50% var(--dome-height);
+}
