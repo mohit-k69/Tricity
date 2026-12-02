@@ -7,10 +7,12 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {BottomNav} from './components/BottomNav';
 import {ExploreScreen, type ExploreDetail} from './components/ExploreScreen';
 import {MobileContainer} from './components/MobileContainer';
+import {ProfileSheet} from './components/ProfileSheet';
 import {RizzAiScreen} from './components/RizzAiScreen';
 import {SlideStack} from './components/SlideStack';
 import {Toast, useToast} from './components/Toast';
 import {WishlistScreen} from './components/WishlistScreen';
+import {useAuth} from './hooks/useAuth';
 import {useRizzChat} from './hooks/useRizzChat';
 import {useWishlist} from './hooks/useWishlist';
 import {
@@ -20,6 +22,7 @@ import {
   type WishlistCategoryFilter,
 } from './types/explore';
 import type {TestDriveNotification} from './types/notification';
+import {initialsFor} from './utils/authValidation';
 import type {VehicleSortOption} from './utils/sortVehicles';
 
 /** Test-drive updates will come from the bookings backend; empty until then. */
@@ -47,6 +50,8 @@ export default function App() {
     useWishlist();
   const rizzChat = useRizzChat();
   const {toast, showToast} = useToast();
+  const auth = useAuth();
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const openExploreDetail = (detail: ExploreDetail) => {
     setExploreDetail(detail);
@@ -108,7 +113,10 @@ export default function App() {
               onOpenDetail={openExploreDetail}
               onCloseDetail={closeExploreDetail}
               notifications={NO_NOTIFICATIONS}
-              onProfilePress={() => showToast('Profile is coming soon')}
+              onProfilePress={() => setIsProfileOpen(true)}
+              profileInitials={
+                auth.user ? initialsFor(auth.user.name, auth.user.email) || '?' : null
+              }
               listSort={listSort}
               onListSortChange={setListSort}
             />,
@@ -135,6 +143,13 @@ export default function App() {
       </div>
 
       <BottomNav activeTab={activeTab} onTabPress={handleTabPress} />
+
+      <ProfileSheet
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        auth={auth}
+        onShowMessage={showToast}
+      />
     </MobileContainer>
   );
 }

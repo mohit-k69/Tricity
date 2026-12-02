@@ -3,6 +3,8 @@ import type {ReactNode} from 'react';
 
 interface ExploreTopBarProps {
   hasUnreadNotifications?: boolean;
+  /** Initials of the signed-in user; shows a generic icon for guests. */
+  profileInitials?: string | null;
   onNotificationsPress: () => void;
   onProfilePress: () => void;
 }
@@ -30,6 +32,7 @@ function CircleIconButton({
 
 export function ExploreTopBar({
   hasUnreadNotifications = false,
+  profileInitials = null,
   onNotificationsPress,
   onProfilePress,
 }: ExploreTopBarProps) {
@@ -57,12 +60,20 @@ export function ExploreTopBar({
         Tricity <span className="text-brand">Auto</span>
       </h1>
 
-      <CircleIconButton label="Profile" onClick={onProfilePress}>
-        <UserRound
-          className="h-[19px] w-[19px]"
-          strokeWidth={2}
-          aria-hidden="true"
-        />
+      <CircleIconButton
+        label={profileInitials ? 'Profile, signed in' : 'Profile, sign in'}
+        onClick={onProfilePress}
+      >
+        {profileInitials ? (
+          <span
+            aria-hidden="true"
+            className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white"
+          >
+            {profileInitials}
+          </span>
+        ) : (
+          <UserRound className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden="true" />
+        )}
       </CircleIconButton>
     </div>
   );

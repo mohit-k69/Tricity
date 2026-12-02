@@ -40,6 +40,7 @@ interface ExploreScreenProps {
   onCloseDetail: () => void;
   notifications: readonly TestDriveNotification[];
   onProfilePress: () => void;
+  profileInitials: string | null;
   /** One sort choice shared by every list (city page and single-city Explore). */
   listSort: VehicleSortOption;
   onListSortChange: (sort: VehicleSortOption) => void;
@@ -57,6 +58,7 @@ export function ExploreScreen({
   onCloseDetail,
   notifications,
   onProfilePress,
+  profileInitials,
   listSort,
   onListSortChange,
 }: ExploreScreenProps) {
@@ -106,6 +108,7 @@ export function ExploreScreen({
           hasUnreadNotifications={notifications.some((n) => !n.isRead)}
           onNotificationsPress={() => onOpenDetail({kind: 'notifications'})}
           onProfilePress={onProfilePress}
+          profileInitials={profileInitials}
         />
         <div className="mt-3.5">
           <LocationFilterPills selected={selectedLocation} onSelect={handleSelectLocation} />
