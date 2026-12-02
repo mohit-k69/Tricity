@@ -61,7 +61,7 @@ export function LocationCarSection({
     <section aria-label={title} className="w-full">
       {/* Section heading row */}
       <div className="mb-2.5 flex items-center justify-between px-4">
-        <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.015em] text-[#222222]">
+        <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.015em] text-ink-primary">
           {title}
         </h2>
 
@@ -69,9 +69,9 @@ export function LocationCarSection({
           type="button"
           aria-label={`Scroll ${title.toLowerCase()} forward`}
           onClick={handleAdvanceCarousel}
-          className="-mr-2 flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#222222]/25"
+          className="-mr-2 flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f2f2f2] text-[#222222] transition-all duration-150 hover:bg-[#e8e8e8] active:scale-95">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-pill text-ink-primary transition-all duration-150 hover:bg-[#e8e8e8] active:scale-95">
             <ArrowRight className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
           </span>
         </button>

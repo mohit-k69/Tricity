@@ -16,7 +16,7 @@ export function VehicleCardSkeleton() {
           <div className="h-[13px] w-[68%] rounded-full bg-[#e9e9e9]" />
           <div className="h-[12px] w-[28px] shrink-0 rounded-full bg-[#efefef]" />
         </div>
-        <div className="h-[11px] w-[82%] rounded-full bg-[#f2f2f2]" />
+        <div className="h-[11px] w-[82%] rounded-full bg-surface-pill" />
         <div className="mt-0.5 h-[12px] w-[46%] rounded-full bg-[#e9e9e9]" />
       </div>
     </article>

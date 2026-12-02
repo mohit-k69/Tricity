@@ -10,10 +10,6 @@ import {
   type StorageLike,
 } from '../utils/wishlistHelpers';
 
-const VALID_VEHICLE_IDS: ReadonlySet<string> = new Set(
-  SAMPLE_VEHICLES_BY_ID.keys(),
-);
-
 function getBrowserLocalStorage(): StorageLike | null {
   if (typeof window === 'undefined') {
     return null;
@@ -28,7 +24,7 @@ function getBrowserLocalStorage(): StorageLike | null {
 
 export function useWishlist() {
   const [savedIds, setSavedIds] = useState<string[]>(() =>
-    readWishlistIdsFromStorage(getBrowserLocalStorage(), VALID_VEHICLE_IDS),
+    readWishlistIdsFromStorage(getBrowserLocalStorage(), SAMPLE_VEHICLES_BY_ID),
   );
 
   useEffect(() => {
@@ -44,7 +40,7 @@ export function useWishlist() {
 
   const toggleWishlist = useCallback((vehicleId: string) => {
     setSavedIds((currentIds) =>
-      toggleWishlistId(currentIds, vehicleId, VALID_VEHICLE_IDS),
+      toggleWishlistId(currentIds, vehicleId, SAMPLE_VEHICLES_BY_ID),
     );
   }, []);
 

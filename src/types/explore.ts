@@ -8,3 +8,12 @@ export const LOCATION_FILTERS: readonly LocationFilter[] = [
 ] as const;
 
 export type BottomNavTab = 'explore' | 'wishlist' | 'rizz-ai';
+
+export type WishlistCategoryFilter = 'All' | 'SUV' | 'Sedan' | 'City';
+
+export const WISHLIST_CATEGORY_FILTERS: readonly WishlistCategoryFilter[] = [
+  'All',
+  'SUV',
+  'Sedan',
+  'City',
+] as const;

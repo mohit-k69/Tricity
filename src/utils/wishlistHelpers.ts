@@ -1,5 +1,7 @@
-import type {WishlistCategoryFilter} from '../components/WishlistCategoryFilterPills';
+import type {WishlistCategoryFilter} from '../types/explore';
 import type {VehicleCategory, VehicleListing} from '../types/vehicle';
+
+export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
 export const WISHLIST_STORAGE_KEY = 'rizz-ai-wishlist-ids-v1';
 
