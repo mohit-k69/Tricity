@@ -14,7 +14,7 @@ export function buildSearchHaystack(vehicle: VehicleListing): string {
       vehicle.fuel,
       vehicle.transmission,
       vehicle.category === 'City' ? 'city car hatchback' : vehicle.category,
-      vehicle.badge,
+      vehicle.demandTag,
     ]
       .filter(Boolean)
       .join(' '),
@@ -23,7 +23,7 @@ export function buildSearchHaystack(vehicle: VehicleListing): string {
 
 /**
  * A vehicle matches when every word in the query appears somewhere in its
- * name, city, area, fuel, transmission, category or badge.
+ * name, city, area, fuel, transmission, category or demand tag.
  * "creta diesel", "sector 17" and "mohali ev" all work. An empty query matches everything.
  */
 export function vehicleMatchesQuery(

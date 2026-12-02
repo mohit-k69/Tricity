@@ -21,7 +21,7 @@ function CircleIconButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-subtle/85 bg-white text-ink-primary shadow-airbnb-search transition-all duration-150 hover:border-[#c8c8c8] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+      className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-subtle/85 bg-white text-ink-primary shadow-search transition-all duration-150 hover:border-[#c8c8c8] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
     >
       {children}
     </button>
@@ -45,16 +45,16 @@ export function ExploreTopBar({
         {hasUnreadNotifications ? (
           <span
             aria-hidden="true"
-            className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full bg-brand-coral ring-2 ring-white"
+            className="absolute right-[11px] top-[10px] h-2 w-2 rounded-full bg-brand ring-2 ring-white"
           />
         ) : null}
       </CircleIconButton>
 
       <h1
-        aria-label="rizz ai, Explore"
-        className="select-none text-[17px] font-bold lowercase tracking-[-0.03em] text-ink-primary"
+        aria-label="Tricity Auto"
+        className="select-none truncate text-[18px] font-bold tracking-[-0.03em] text-ink-primary"
       >
-        rizz <span className="text-brand-coral">ai</span>
+        Tricity <span className="text-brand">Auto</span>
       </h1>
 
       <CircleIconButton label="Profile" onClick={onProfilePress}>

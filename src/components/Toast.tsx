@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 const TOAST_DURATION_MS = 2400;
 
-/** Small transient message shown above the bottom navigation. */
+/** Small transient message shown at the bottom of the screen area. */
 export function useToast() {
   const [message, setMessage] = useState<{text: string; id: number} | null>(
     null,
@@ -34,11 +34,9 @@ export function Toast({
   return (
     <div
       aria-live="polite"
-      className={`pointer-events-none fixed left-1/2 ${
-        raised
-          ? 'bottom-[calc(140px+env(safe-area-inset-bottom,0px))]'
-          : 'bottom-[calc(76px+env(safe-area-inset-bottom,0px))]'
-      } z-50 flex w-full max-w-[430px] -translate-x-1/2 justify-center px-4`}
+      className={`pointer-events-none absolute inset-x-0 z-50 flex justify-center px-4 transition-[bottom] duration-200 ${
+        raised ? 'bottom-[76px]' : 'bottom-3'
+      }`}
     >
       {toast ? (
         <p

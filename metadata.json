@@ -1,6 +1,6 @@
 {
-  "name": "rizz ai",
-  "description": "Explore cars across Chandigarh, Panchkula, and Mohali with rizz ai.",
+  "name": "Tricity Auto",
+  "description": "Explore cars across Chandigarh, Panchkula, and Mohali with Tricity Auto.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

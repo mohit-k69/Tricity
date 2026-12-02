@@ -1,9 +1,9 @@
-import {ArrowUp, Heart, Mic, Sparkles, Star} from 'lucide-react';
-import {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {createPortal} from 'react-dom';
+import {ArrowUp, Heart, Mic, Sparkles} from 'lucide-react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import type {ChatMessage} from '../hooks/useRizzChat';
 import {useSpeechRecognition} from '../hooks/useSpeechRecognition';
 import type {VehicleListing} from '../types/vehicle';
+import {DemandTag} from './VehicleCard';
 
 interface RizzAiScreenProps {
   messages: readonly ChatMessage[];
@@ -32,29 +32,24 @@ export function RizzAiScreen({
   onShowMessage,
 }: RizzAiScreenProps) {
   const hasMessages = messages.length > 0;
-  const isFirstRenderRef = useRef(true);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Keep the newest message in view: jump on open, glide on new messages.
+  // Keep the newest message in view as the conversation grows.
   useLayoutEffect(() => {
-    if (!hasMessages && !isReplying) {
+    const scroller = scrollRef.current;
+    if (!scroller || (!hasMessages && !isReplying)) {
       return;
     }
-    window.scrollTo({
-      top: document.documentElement.scrollHeight,
-      behavior: isFirstRenderRef.current ? 'auto' : 'smooth',
-    });
+    scroller.scrollTo({top: scroller.scrollHeight, behavior: 'smooth'});
   }, [messages.length, isReplying, hasMessages]);
 
-  useEffect(() => {
-    isFirstRenderRef.current = false;
-  }, []);
-
   return (
-    <>
+    <div className="flex h-full flex-col bg-white">
       {/* Top is intentionally left empty for now. */}
       <main
+        ref={scrollRef}
         aria-label="Rizz AI"
-        className={`flex flex-1 flex-col bg-white px-4 pt-[calc(24px+env(safe-area-inset-top,0px))] pb-[calc(160px+env(safe-area-inset-bottom,0px))] ${
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-4 pb-4 pt-[calc(24px+env(safe-area-inset-top,0px))] ${
           hasMessages ? '' : 'justify-center'
         }`}
       >
@@ -85,16 +80,12 @@ export function RizzAiScreen({
         )}
       </main>
 
-      {/* Portalled so the fixed composer isn't affected by the tab slide transform. */}
-      {createPortal(
-        <Composer
-          isReplying={isReplying}
-          onSend={onSendMessage}
-          onShowMessage={onShowMessage}
-        />,
-        document.body,
-      )}
-    </>
+      <Composer
+        isReplying={isReplying}
+        onSend={onSendMessage}
+        onShowMessage={onShowMessage}
+      />
+    </div>
   );
 }
 
@@ -107,7 +98,7 @@ function EmptyState({
     <div className="animate-fade-up flex flex-col items-center text-center">
       <div
         aria-hidden="true"
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-pill text-brand-coral"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-pill text-brand"
       >
         <Sparkles className="h-[22px] w-[22px]" strokeWidth={1.75} />
       </div>
@@ -148,7 +139,7 @@ function AssistantAvatar() {
   return (
     <span
       aria-hidden="true"
-      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-coral/10 text-brand-coral"
+      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand"
     >
       <Sparkles className="h-[15px] w-[15px]" strokeWidth={2} />
     </span>
@@ -208,20 +199,16 @@ function ChatVehicleRow({
           <p className="truncate text-[14px] font-semibold text-ink-primary">
             {vehicle.name}
           </p>
-          <span
-            aria-label={`Rated ${vehicle.rating} out of 5`}
-            className="flex shrink-0 items-center gap-0.5 text-[12px] font-medium tabular-nums text-ink-primary"
-          >
-            <Star className="h-[10px] w-[10px] fill-ink-primary" aria-hidden="true" />
-            {vehicle.rating}
-          </span>
         </div>
         <p className="truncate text-[12px] text-ink-secondary">
           {vehicle.area}, {vehicle.city} · {vehicle.fuel} · {vehicle.transmission}
         </p>
-        <p className="text-[13px] font-semibold tabular-nums text-ink-primary">
-          {vehicle.priceAmount}
-        </p>
+        <div className="mt-0.5 flex items-center gap-2">
+          <p className="text-[13px] font-semibold tabular-nums text-ink-primary">
+            {vehicle.priceAmount}
+          </p>
+          {vehicle.demandTag ? <DemandTag tag={vehicle.demandTag} /> : null}
+        </div>
       </div>
       <button
         type="button"
@@ -232,11 +219,11 @@ function ChatVehicleRow({
             : `Save ${vehicle.name} to Wishlist`
         }
         onClick={() => onToggleWishlist(vehicle.id)}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-coral/45"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45"
       >
         <Heart
           className={`h-[18px] w-[18px] ${
-            isWishlisted ? 'fill-brand-coral text-brand-coral' : 'text-ink-primary'
+            isWishlisted ? 'fill-brand text-brand' : 'text-ink-primary'
           }`}
           strokeWidth={1.9}
           aria-hidden="true"
@@ -323,13 +310,13 @@ function Composer({
   };
 
   return (
-    <div className="animate-fade-up fixed bottom-[calc(62px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2 bg-gradient-to-t from-white from-70% to-white/0 px-3 pb-2.5 pt-4">
+    <div className="shrink-0 bg-white px-3 pb-2.5 pt-1.5">
       <form
         onSubmit={(event) => {
           event.preventDefault();
           handleSend();
         }}
-        className="flex items-end gap-1.5 rounded-[26px] border border-border-subtle/85 bg-white py-1.5 pl-4 pr-1.5 shadow-airbnb-search transition-shadow duration-150 focus-within:border-[#c8c8c8] focus-within:shadow-airbnb-search-focus"
+        className="flex items-end gap-1.5 rounded-[26px] border border-border-subtle/85 bg-white py-1.5 pl-4 pr-1.5 shadow-search transition-shadow duration-150 focus-within:border-[#c8c8c8] focus-within:shadow-search-focus"
       >
         <label htmlFor="rizz-ai-input" className="sr-only">
           Message Rizz AI
@@ -355,9 +342,9 @@ function Composer({
           onClick={handleMicPress}
           aria-pressed={isListening}
           aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-coral/40 ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
             isListening
-              ? 'animate-mic-pulse bg-brand-coral text-white'
+              ? 'animate-mic-pulse bg-brand text-white'
               : 'text-ink-primary hover:bg-surface-pill'
           }`}
         >

@@ -23,7 +23,6 @@ export interface WishlistGroupedSection {
 
 export interface SafeVehicleDisplay {
   name: string;
-  rating: string | null;
   details: string | null;
   priceAmount: string | null;
 }
@@ -225,7 +224,6 @@ export function formatVehicleDisplay(
   locationField: 'city' | 'area',
 ): SafeVehicleDisplay {
   const name = vehicle.name?.trim() || 'Untitled vehicle';
-  const rating = vehicle.rating?.trim() || null;
 
   const locationValue =
     locationField === 'area'
@@ -243,7 +241,6 @@ export function formatVehicleDisplay(
 
   return {
     name,
-    rating,
     details,
     priceAmount,
   };

@@ -55,7 +55,7 @@ export function WishlistScreen({
 
   if (savedVehicles.length === 0) {
     return (
-      <>
+      <div className="flex h-full flex-col overflow-y-auto overscroll-y-contain bg-white">
         <header className="bg-white px-4 pb-3 pt-[calc(20px+env(safe-area-inset-top,0px))]">
           <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink-primary">
             Wishlist
@@ -67,7 +67,7 @@ export function WishlistScreen({
 
         <main
           aria-label="Wishlist"
-          className="flex flex-1 flex-col items-center justify-center bg-white px-6 pb-[calc(88px+env(safe-area-inset-bottom,0px))] pt-6 text-center"
+          className="flex flex-1 flex-col items-center justify-center bg-white px-6 pb-8 pt-6 text-center"
         >
           <div
             aria-hidden="true"
@@ -87,17 +87,17 @@ export function WishlistScreen({
           <button
             type="button"
             onClick={onExploreCars}
-            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-[14px] font-semibold text-brand-coral transition-all duration-150 hover:bg-brand-coral/5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-coral/35"
+            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-[14px] font-semibold text-brand transition-all duration-150 hover:bg-brand/5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35"
           >
             Explore Cars
           </button>
         </main>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="flex h-full flex-col overflow-y-auto overscroll-y-contain bg-white">
       <header className="bg-white px-4 pb-3 pt-[calc(20px+env(safe-area-inset-top,0px))]">
         <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink-primary">
           Wishlist
@@ -117,7 +117,7 @@ export function WishlistScreen({
 
       <main
         aria-label="Wishlist"
-        className="flex-1 bg-white px-4 pb-[calc(88px+env(safe-area-inset-bottom,0px))] pt-3"
+        className="flex-1 bg-white px-4 pb-8 pt-3"
       >
         {visibleSections.length > 0 ? (
           <div className="flex flex-col gap-7">
@@ -163,12 +163,12 @@ export function WishlistScreen({
           <button
             type="button"
             onClick={onExploreCars}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-[14px] font-semibold text-brand-coral transition-all duration-150 hover:bg-brand-coral/5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-coral/35"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-[14px] font-semibold text-brand transition-all duration-150 hover:bg-brand/5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35"
           >
             Explore Cars
           </button>
         </div>
       </main>
-    </>
+    </div>
   );
 }

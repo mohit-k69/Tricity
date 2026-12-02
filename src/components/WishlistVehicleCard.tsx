@@ -1,4 +1,4 @@
-import {Heart, Star} from 'lucide-react';
+import {Heart} from 'lucide-react';
 import type {VehicleListing} from '../types/vehicle';
 import {formatVehicleDisplay} from '../utils/wishlistHelpers';
 
@@ -22,11 +22,11 @@ export function WishlistVehicleCard({
           aria-pressed={true}
           aria-label={`Remove ${display.name} from Wishlist`}
           onClick={() => onRemove(vehicle.id)}
-          className="absolute right-[2px] top-[2px] flex h-[44px] w-[44px] items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-coral/45"
+          className="absolute right-[2px] top-[2px] flex h-[44px] w-[44px] items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-brand-coral shadow-[0_1px_4px_rgba(0,0,0,0.08)] transition-transform duration-150 active:scale-90">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-brand shadow-[0_1px_4px_rgba(0,0,0,0.08)] transition-transform duration-150 active:scale-90">
             <Heart
-              className="h-[15px] w-[15px] fill-brand-coral"
+              className="h-[15px] w-[15px] fill-brand"
               strokeWidth={1.9}
               aria-hidden="true"
             />
@@ -36,22 +36,10 @@ export function WishlistVehicleCard({
 
       {/* Vehicle details matching Explore typography and hierarchy */}
       <div className="mt-2.5 flex flex-col gap-0.5 px-0.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
           <h3 className="min-w-0 truncate text-[14px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink-primary">
             {display.name}
           </h3>
-          {display.rating ? (
-            <span
-              aria-label={`Rated ${display.rating} out of 5`}
-              className="flex shrink-0 items-center gap-0.5 text-[12.5px] font-medium leading-none tabular-nums text-ink-primary"
-            >
-              <Star
-                className="h-[11px] w-[11px] shrink-0 fill-ink-primary text-ink-primary"
-                aria-hidden="true"
-              />
-              <span>{display.rating}</span>
-            </span>
-          ) : null}
         </div>
 
         <p className="min-h-[16px] truncate text-[12px] font-normal leading-[1.35] text-ink-secondary">
@@ -63,8 +51,7 @@ export function WishlistVehicleCard({
             <>
               <span className="font-semibold text-ink-primary">
                 {display.priceAmount}
-              </span>{' '}
-              <span className="text-[12px] font-normal text-ink-secondary">total</span>
+              </span>
             </>
           ) : (
             <span className="font-medium text-ink-secondary">Price on request</span>

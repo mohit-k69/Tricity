@@ -23,7 +23,7 @@ export function BottomNav({activeTab, onTabPress}: BottomNavProps) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 border-t border-border-hairline bg-white/95 pb-safe backdrop-blur-md"
+      className="relative z-40 w-full shrink-0 border-t border-border-hairline bg-white pb-safe"
     >
       <div className="grid h-[62px] grid-cols-3 items-center px-2">
         {NAV_ITEMS.map(({id, label, icon: Icon}) => {
@@ -34,8 +34,8 @@ export function BottomNav({activeTab, onTabPress}: BottomNavProps) {
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onTabPress(id)}
-              className={`flex min-h-[48px] w-full flex-col items-center justify-center gap-1 rounded-lg transition-all duration-150 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-coral/35 ${
-                isActive ? 'text-brand-coral' : 'text-ink-secondary hover:text-ink-primary'
+              className={`flex min-h-[48px] w-full flex-col items-center justify-center gap-1 rounded-lg transition-all duration-150 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 ${
+                isActive ? 'text-brand' : 'text-ink-secondary hover:text-ink-primary'
               }`}
             >
               <Icon

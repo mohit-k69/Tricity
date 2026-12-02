@@ -74,16 +74,38 @@ function toKnownKeyword(rawWord: string): string | null {
   return null;
 }
 
-function formatResultsIntro(count: number, budget: number | null): string {
+/** Most booked first, then most searched, then everything else. */
+function demandRank(vehicle: VehicleListing): number {
+  switch (vehicle.demandTag) {
+    case 'Most booked':
+      return 0;
+    case 'Most searched':
+      return 1;
+    default:
+      return 2;
+  }
+}
+
+const byPrice = (a: VehicleListing, b: VehicleListing) =>
+  (priceInLakh(a) ?? Infinity) - (priceInLakh(b) ?? Infinity);
+
+function formatResultsIntro(
+  count: number,
+  budget: number | null,
+  wantsCheapest: boolean,
+): string {
   const noun = count === 1 ? 'car' : 'cars';
   const budgetText = budget ? ` under ₹${budget} L` : '';
   if (count === 1) {
     return `I found 1 ${noun}${budgetText} that fits:`;
   }
+  if (wantsCheapest) {
+    return `I found ${count} ${noun}${budgetText}. Cheapest first:`;
+  }
   const shown = Math.min(count, MAX_RESULTS);
   return count > shown
-    ? `I found ${count} ${noun}${budgetText}. Here are the top ${shown} by rating:`
-    : `I found ${count} ${noun}${budgetText}. Here they are, best rated first:`;
+    ? `I found ${count} ${noun}${budgetText}. Here are the ${shown} most in demand:`
+    : `I found ${count} ${noun}${budgetText}:`;
 }
 
 export function generateRizzReply(
@@ -131,9 +153,7 @@ export function generateRizzReply(
       return true;
     })
     .sort((a, b) =>
-      wantsCheapest
-        ? (priceInLakh(a) ?? Infinity) - (priceInLakh(b) ?? Infinity)
-        : Number.parseFloat(b.rating) - Number.parseFloat(a.rating),
+      wantsCheapest ? byPrice(a, b) : demandRank(a) - demandRank(b) || byPrice(a, b),
     );
 
   if (matches.length === 0) {
@@ -146,7 +166,7 @@ export function generateRizzReply(
   }
 
   return {
-    text: formatResultsIntro(matches.length, budget),
+    text: formatResultsIntro(matches.length, budget, wantsCheapest),
     vehicles: matches.slice(0, MAX_RESULTS),
   };
 }
