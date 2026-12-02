@@ -1,6 +1,9 @@
 import {ALL_SAMPLE_VEHICLES} from '../data/sampleVehicles.ts';
 import type {VehicleListing} from '../types/vehicle';
 import {buildSearchHaystack, normalizeSearchText} from './vehicleSearch.ts';
+import {priceInLakh} from './vehicleFormat.ts';
+
+export {priceInLakh};
 
 /**
  * Local, rule-based stand-in for the Rizz AI assistant.
@@ -42,10 +45,6 @@ export function parseBudgetLakh(message: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-export function priceInLakh(vehicle: VehicleListing): number | null {
-  const value = Number.parseFloat(vehicle.priceAmount.replace(/[^\d.]/g, ''));
-  return Number.isFinite(value) ? value : null;
-}
 
 const vehicleWords = new Map<string, Set<string>>(
   ALL_SAMPLE_VEHICLES.map((vehicle) => [

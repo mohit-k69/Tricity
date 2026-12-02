@@ -1,5 +1,6 @@
-import {CalendarCheck, Heart, TrendingUp} from 'lucide-react';
+import {CalendarCheck, Fuel, Gauge, Heart, MapPin, Settings2, TrendingUp} from 'lucide-react';
 import type {VehicleDemandTag, VehicleListing} from '../types/vehicle';
+import {formatKm, formatKmCompact, formatOwners} from '../utils/vehicleFormat';
 
 interface VehicleCardProps {
   vehicle: VehicleListing;
@@ -93,32 +94,85 @@ export function VehicleCard({
         />
       </div>
 
-      {/* Name, details and price beneath the image */}
-      <div className={`flex flex-col gap-0.5 px-0.5 ${isList ? 'mt-3' : 'mt-2.5'}`}>
-        <h3
-          className={`truncate font-semibold leading-[1.3] tracking-[-0.01em] text-ink-primary ${
-            isList ? 'text-[16px]' : 'text-[14px]'
-          }`}
-        >
+      {isList ? (
+        <ListCardDetails vehicle={vehicle} />
+      ) : (
+        <CompactCardDetails vehicle={vehicle} />
+      )}
+    </article>
+  );
+}
+
+/** Small card (carousel): name, year · km · fuel, price. */
+function CompactCardDetails({vehicle}: {vehicle: VehicleListing}) {
+  const summary = [
+    vehicle.year ? String(vehicle.year) : null,
+    formatKmCompact(vehicle.kmDriven),
+    vehicle.fuel,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <div className="mt-2.5 flex flex-col gap-0.5 px-0.5">
+      <h3 className="truncate text-[14px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink-primary">
+        {vehicle.name}
+      </h3>
+      <p className="truncate text-[12px] leading-[1.35] text-ink-secondary">{summary}</p>
+      <p className="mt-1 truncate text-[13px] font-semibold leading-[1.3] tabular-nums text-ink-primary">
+        {vehicle.priceAmount}
+      </p>
+    </div>
+  );
+}
+
+function SpecChip({icon: Icon, label}: {icon: typeof Gauge; label: string}) {
+  return (
+    <li className="flex min-w-0 items-center gap-1.5 rounded-full bg-surface-pill px-2.5 py-1.5 text-[12.5px] font-medium leading-none text-ink-primary">
+      <Icon className="h-[13px] w-[13px] shrink-0 text-ink-secondary" strokeWidth={2} aria-hidden="true" />
+      <span className="truncate">{label}</span>
+    </li>
+  );
+}
+
+/**
+ * Full-width card (city list). Price sits opposite the name so both columns
+ * carry information; the key used-car facts (km, fuel, gearbox) are chips so
+ * they can be compared at a glance while scrolling.
+ */
+function ListCardDetails({vehicle}: {vehicle: VehicleListing}) {
+  const km = formatKm(vehicle.kmDriven);
+  const yearAndOwners = [
+    vehicle.year ? String(vehicle.year) : null,
+    formatOwners(vehicle.owners),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <div className="mt-3 flex flex-col gap-1 px-0.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="min-w-0 truncate text-[16.5px] font-semibold leading-[1.3] tracking-[-0.015em] text-ink-primary">
           {vehicle.name}
         </h3>
-
-        <p
-          className={`truncate font-normal leading-[1.35] text-ink-secondary ${
-            isList ? 'text-[13.5px]' : 'text-[12px]'
-          }`}
-        >
-          {vehicle.area} · {vehicle.fuel} · {vehicle.transmission}
-        </p>
-
-        <p
-          className={`mt-1 truncate font-semibold leading-[1.3] tabular-nums text-ink-primary ${
-            isList ? 'text-[15px]' : 'text-[13px]'
-          }`}
-        >
+        <p className="shrink-0 text-[17px] font-bold leading-[1.3] tracking-[-0.01em] tabular-nums text-ink-primary">
           {vehicle.priceAmount}
         </p>
       </div>
-    </article>
+
+      <div className="flex items-center justify-between gap-3 text-[13px] leading-[1.35] text-ink-secondary">
+        <p className="min-w-0 truncate">{yearAndOwners || '\u00A0'}</p>
+        <p className="flex min-w-0 shrink items-center gap-1">
+          <MapPin className="h-[13px] w-[13px] shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span className="truncate">{vehicle.area}</span>
+        </p>
+      </div>
+
+      <ul aria-label="Key specs" className="mt-1.5 flex flex-wrap gap-1.5">
+        {km ? <SpecChip icon={Gauge} label={km} /> : null}
+        <SpecChip icon={Fuel} label={vehicle.fuel} />
+        <SpecChip icon={Settings2} label={vehicle.transmission === 'Auto' ? 'Automatic' : 'Manual'} />
+      </ul>
+    </div>
   );
 }

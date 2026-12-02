@@ -3,6 +3,7 @@ import {useLayoutEffect, useRef, useState} from 'react';
 import type {ChatMessage} from '../hooks/useRizzChat';
 import {useSpeechRecognition} from '../hooks/useSpeechRecognition';
 import type {VehicleListing} from '../types/vehicle';
+import {formatKmCompact} from '../utils/vehicleFormat';
 import {DemandTag} from './VehicleCard';
 
 interface RizzAiScreenProps {
@@ -201,7 +202,14 @@ function ChatVehicleRow({
           </p>
         </div>
         <p className="truncate text-[12px] text-ink-secondary">
-          {vehicle.area}, {vehicle.city} · {vehicle.fuel} · {vehicle.transmission}
+          {[
+            `${vehicle.area}, ${vehicle.city}`,
+            vehicle.year ? String(vehicle.year) : null,
+            formatKmCompact(vehicle.kmDriven),
+            vehicle.fuel,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
         <div className="mt-0.5 flex items-center gap-2">
           <p className="text-[13px] font-semibold tabular-nums text-ink-primary">

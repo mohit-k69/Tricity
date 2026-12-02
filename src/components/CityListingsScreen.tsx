@@ -1,21 +1,26 @@
 import {forwardRef} from 'react';
 import {useScrolled} from '../hooks/useScrolled';
 import type {VehicleListing} from '../types/vehicle';
+import type {VehicleSortOption} from '../utils/sortVehicles';
 import {BackHeader} from './BackHeader';
-import {VehicleCard} from './VehicleCard';
+import {VehicleList} from './VehicleList';
 
 interface CityListingsScreenProps {
   title: string;
+  /** City name for the empty state, e.g. "Panchkula". */
+  placeName: string;
   vehicles: readonly VehicleListing[];
+  sort: VehicleSortOption;
+  onSortChange: (sort: VehicleSortOption) => void;
   savedWishlistIds: ReadonlySet<string>;
   onToggleWishlist: (vehicleId: string) => void;
   onBack: () => void;
 }
 
-/** Every listing for one city, as a single vertical list. */
+/** Every listing for one city, as a single sortable vertical list. */
 export const CityListingsScreen = forwardRef<HTMLDivElement, CityListingsScreenProps>(
   function CityListingsScreen(
-    {title, vehicles, savedWishlistIds, onToggleWishlist, onBack},
+    {title, placeName, vehicles, sort, onSortChange, savedWishlistIds, onToggleWishlist, onBack},
     scrollRef,
   ) {
     const {isScrolled, onScroll} = useScrolled();
@@ -23,28 +28,24 @@ export const CityListingsScreen = forwardRef<HTMLDivElement, CityListingsScreenP
     return (
       <div
         ref={scrollRef}
+        data-scroll-container
         onScroll={onScroll}
         className="h-full overflow-y-auto overscroll-y-contain bg-white"
       >
         <BackHeader
           title={title}
-          subtitle={`${vehicles.length} ${vehicles.length === 1 ? 'car' : 'cars'} for sale`}
           onBack={onBack}
           isScrolled={isScrolled}
         />
-        <main aria-label={title} className="px-4 pb-8 pt-2">
-          <ul className="flex flex-col gap-7">
-            {vehicles.map((vehicle) => (
-              <li key={vehicle.id}>
-                <VehicleCard
-                  vehicle={vehicle}
-                  layout="list"
-                  isWishlisted={savedWishlistIds.has(vehicle.id)}
-                  onToggleWishlist={onToggleWishlist}
-                />
-              </li>
-            ))}
-          </ul>
+        <main aria-label={title} className="pb-8 pt-1">
+          <VehicleList
+            vehicles={vehicles}
+            placeName={placeName}
+            sort={sort}
+            onSortChange={onSortChange}
+            savedWishlistIds={savedWishlistIds}
+            onToggleWishlist={onToggleWishlist}
+          />
         </main>
       </div>
     );

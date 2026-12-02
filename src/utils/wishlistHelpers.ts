@@ -1,5 +1,6 @@
 import type {WishlistCategoryFilter} from '../types/explore';
 import type {VehicleCategory, VehicleListing} from '../types/vehicle';
+import {formatKmCompact} from './vehicleFormat.ts';
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -232,8 +233,9 @@ export function formatVehicleDisplay(
 
   const detailParts = [
     locationValue,
+    vehicle.year ? String(vehicle.year) : undefined,
+    formatKmCompact(vehicle.kmDriven) ?? undefined,
     vehicle.fuel?.trim(),
-    vehicle.transmission?.trim(),
   ].filter((part): part is string => Boolean(part));
 
   const details = detailParts.length > 0 ? detailParts.join(' · ') : null;

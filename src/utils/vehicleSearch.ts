@@ -15,6 +15,7 @@ export function buildSearchHaystack(vehicle: VehicleListing): string {
       vehicle.transmission,
       vehicle.category === 'City' ? 'city car hatchback' : vehicle.category,
       vehicle.demandTag,
+      vehicle.year ? String(vehicle.year) : undefined,
     ]
       .filter(Boolean)
       .join(' '),

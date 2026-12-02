@@ -20,6 +20,7 @@ import {
   type WishlistCategoryFilter,
 } from './types/explore';
 import type {TestDriveNotification} from './types/notification';
+import type {VehicleSortOption} from './utils/sortVehicles';
 
 /** Test-drive updates will come from the bookings backend; empty until then. */
 const NO_NOTIFICATIONS: readonly TestDriveNotification[] = [];
@@ -30,6 +31,8 @@ const EXPLORE_DETAIL_HISTORY_KEY = 'tricityExploreDetail';
 export default function App() {
   const [activeTab, setActiveTab] = useState<BottomNavTab>('explore');
   const [selectedLocation, setSelectedLocation] = useState<LocationFilter>('All');
+  // Remembered across cities for the session: a buyer sorting by price usually wants it everywhere.
+  const [listSort, setListSort] = useState<VehicleSortOption>('recommended');
   // Lives here (not in WishlistScreen) so the chosen category survives tab switches.
   const [wishlistCategory, setWishlistCategory] =
     useState<WishlistCategoryFilter>('All');
@@ -106,6 +109,8 @@ export default function App() {
               onCloseDetail={closeExploreDetail}
               notifications={NO_NOTIFICATIONS}
               onProfilePress={() => showToast('Profile is coming soon')}
+              listSort={listSort}
+              onListSortChange={setListSort}
             />,
             <WishlistScreen
               key="wishlist"

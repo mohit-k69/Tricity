@@ -17,6 +17,12 @@ export interface VehicleListing {
   fuel: 'Petrol' | 'Diesel' | 'CNG' | 'EV';
   transmission: 'Manual' | 'Auto';
   priceAmount: string;
+  /** Registration / manufacturing year. */
+  year?: number;
+  /** Odometer reading in kilometres. */
+  kmDriven?: number;
+  /** Number of previous owners (1 = first owner). */
+  owners?: number;
   category?: VehicleCategory;
   demandTag?: VehicleDemandTag;
 }

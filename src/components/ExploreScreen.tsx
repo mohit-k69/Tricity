@@ -4,12 +4,14 @@ import {useScrolled} from '../hooks/useScrolled';
 import {type LocationFilter} from '../types/explore';
 import type {TestDriveNotification} from '../types/notification';
 import type {VehicleCity} from '../types/vehicle';
+import type {VehicleSortOption} from '../utils/sortVehicles';
 import {CityListingsScreen} from './CityListingsScreen';
 import {ExploreTopBar} from './ExploreTopBar';
 import {LocationCarSection} from './LocationCarSection';
 import {LocationFilterPills} from './LocationFilterPills';
 import {NotificationsScreen} from './NotificationsScreen';
 import {SlideStack} from './SlideStack';
+import {VehicleList} from './VehicleList';
 
 export type ExploreDetail =
   | {kind: 'city'; city: VehicleCity}
@@ -38,6 +40,9 @@ interface ExploreScreenProps {
   onCloseDetail: () => void;
   notifications: readonly TestDriveNotification[];
   onProfilePress: () => void;
+  /** One sort choice shared by every list (city page and single-city Explore). */
+  listSort: VehicleSortOption;
+  onListSortChange: (sort: VehicleSortOption) => void;
 }
 
 export function ExploreScreen({
@@ -52,6 +57,8 @@ export function ExploreScreen({
   onCloseDetail,
   notifications,
   onProfilePress,
+  listSort,
+  onListSortChange,
 }: ExploreScreenProps) {
   const {isScrolled, onScroll} = useScrolled();
   const detailScrollRef = useRef<HTMLDivElement>(null);
@@ -74,14 +81,19 @@ export function ExploreScreen({
     }
   }, [detailKey, isDetailOpen]);
 
-  const visibleSections =
-    selectedLocation === 'All'
-      ? LOCATION_SECTIONS
-      : LOCATION_SECTIONS.filter((section) => section.city === selectedLocation);
+  const handleSelectLocation = (location: LocationFilter) => {
+    if (location === selectedLocation) {
+      return;
+    }
+    onSelectLocation(location);
+    // A different city is a new result set: start reading it from the top.
+    homeScrollRef.current?.scrollTo({top: 0});
+  };
 
   const home = (
     <div
       ref={homeScrollRef}
+      data-scroll-container
       onScroll={onScroll}
       className="h-full overflow-y-auto overscroll-y-contain bg-white"
     >
@@ -96,27 +108,42 @@ export function ExploreScreen({
           onProfilePress={onProfilePress}
         />
         <div className="mt-3.5">
-          <LocationFilterPills selected={selectedLocation} onSelect={onSelectLocation} />
+          <LocationFilterPills selected={selectedLocation} onSelect={handleSelectLocation} />
         </div>
       </header>
 
       <main aria-label="Explore" className="bg-white pb-6 pt-1">
-        <div className="flex flex-col gap-5">
-          {visibleSections.map(({city, title}) => (
-            <LocationCarSection
-              key={city}
-              title={title}
-              vehicles={SAMPLE_VEHICLES_BY_CITY[city]}
+        {selectedLocation === 'All' ? (
+          // Overview: one sideways row per city to compare cities at a glance.
+          <div className="flex flex-col gap-5">
+            {LOCATION_SECTIONS.map(({city, title}) => (
+              <LocationCarSection
+                key={city}
+                title={title}
+                vehicles={SAMPLE_VEHICLES_BY_CITY[city]}
+                savedWishlistIds={savedWishlistIds}
+                onToggleWishlist={onToggleWishlist}
+                onSeeAll={() => onOpenDetail({kind: 'city', city})}
+                savedScrollLeft={carouselScrollPositionsRef.current[city]}
+                onScrollPositionChange={(scrollLeft) => {
+                  carouselScrollPositionsRef.current[city] = scrollLeft;
+                }}
+              />
+            ))}
+          </div>
+        ) : (
+          // One city chosen: show its full inventory as a sortable list.
+          <div className="pt-2">
+            <VehicleList
+              vehicles={SAMPLE_VEHICLES_BY_CITY[selectedLocation]}
+              placeName={selectedLocation}
+              sort={listSort}
+              onSortChange={onListSortChange}
               savedWishlistIds={savedWishlistIds}
               onToggleWishlist={onToggleWishlist}
-              onSeeAll={() => onOpenDetail({kind: 'city', city})}
-              savedScrollLeft={carouselScrollPositionsRef.current[city]}
-              onScrollPositionChange={(scrollLeft) => {
-                carouselScrollPositionsRef.current[city] = scrollLeft;
-              }}
             />
-          ))}
-        </div>
+          </div>
+        )}
       </main>
     </div>
   );
@@ -126,7 +153,10 @@ export function ExploreScreen({
       <CityListingsScreen
         ref={detailScrollRef}
         title={titleForCity(detail.city)}
+        placeName={detail.city}
         vehicles={SAMPLE_VEHICLES_BY_CITY[detail.city]}
+        sort={listSort}
+        onSortChange={onListSortChange}
         savedWishlistIds={savedWishlistIds}
         onToggleWishlist={onToggleWishlist}
         onBack={onCloseDetail}
