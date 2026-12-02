@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-brand-coral: #ff385c;
+  --color-ink-primary: #222222;
+  --color-ink-secondary: #717171;
+  --color-surface-pill: #f2f2f2;
+  --color-border-hairline: #ebebeb;
+  --color-border-subtle: #dddddd;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #ffffff;
+    color: #222222;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.shadow-airbnb-search {
+  box-shadow:
+    0 3px 12px 0 rgba(0, 0, 0, 0.08),
+    0 1px 2px 0 rgba(0, 0, 0, 0.06);
+}
+
+.shadow-airbnb-search-focus {
+  box-shadow:
+    0 6px 20px 0 rgba(0, 0, 0, 0.1),
+    0 1px 3px 0 rgba(0, 0, 0, 0.06);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-touch {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
