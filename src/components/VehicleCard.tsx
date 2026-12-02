@@ -5,15 +5,24 @@ interface VehicleCardProps {
   vehicle: VehicleListing;
   isWishlisted: boolean;
   onToggleWishlist: (vehicleId: string) => void;
+  /** `carousel`: fixed width for the sideways row. `grid`: fills its grid cell. */
+  layout?: 'carousel' | 'grid';
 }
 
 export function VehicleCard({
   vehicle,
   isWishlisted,
   onToggleWishlist,
+  layout = 'carousel',
 }: VehicleCardProps) {
   return (
-    <article className="w-[clamp(154px,40vw,172px)] shrink-0 snap-start">
+    <article
+      className={
+        layout === 'grid'
+          ? 'w-full min-w-0'
+          : 'w-[clamp(154px,40vw,172px)] shrink-0 snap-start'
+      }
+    >
       {/* Empty square 1:1 image placeholder with overlays */}
       <div className="relative aspect-square w-full overflow-hidden rounded-[20px] bg-[#efefef]">
         {vehicle.badge ? (

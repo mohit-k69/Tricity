@@ -5,7 +5,7 @@ export function normalizeSearchText(value: string): string {
   return value.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-function buildSearchHaystack(vehicle: VehicleListing): string {
+export function buildSearchHaystack(vehicle: VehicleListing): string {
   return normalizeSearchText(
     [
       vehicle.name,
