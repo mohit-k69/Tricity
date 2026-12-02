@@ -1,11 +1,9 @@
-import {CalendarCheck, Fuel, Gauge, Heart, MapPin, Settings2, TrendingUp} from 'lucide-react';
+import {CalendarCheck, Fuel, Gauge, MapPin, Settings2, TrendingUp} from 'lucide-react';
 import type {VehicleDemandTag, VehicleListing} from '../types/vehicle';
 import {formatKm, formatKmCompact, formatOwners} from '../utils/vehicleFormat';
 
 interface VehicleCardProps {
   vehicle: VehicleListing;
-  isWishlisted: boolean;
-  onToggleWishlist: (vehicleId: string) => void;
   /** `carousel`: fixed-width square card for a sideways row. `list`: full-width card for a vertical list. */
   layout?: 'carousel' | 'list';
 }
@@ -25,46 +23,8 @@ export function DemandTag({tag}: {tag: VehicleDemandTag}) {
   );
 }
 
-export function WishlistHeartButton({
-  vehicleName,
-  isWishlisted,
-  onPress,
-}: {
-  vehicleName: string;
-  isWishlisted: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isWishlisted}
-      aria-label={
-        isWishlisted
-          ? `Remove ${vehicleName} from Wishlist`
-          : `Save ${vehicleName} to Wishlist`
-      }
-      onClick={onPress}
-      className="absolute right-[2px] top-[2px] flex h-[44px] w-[44px] items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45"
-    >
-      <span
-        className={`flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow-[0_1px_4px_rgba(0,0,0,0.08)] transition-transform duration-150 active:scale-90 ${
-          isWishlisted ? 'text-brand' : 'text-ink-primary'
-        }`}
-      >
-        <Heart
-          className={`h-[15px] w-[15px] ${isWishlisted ? 'fill-brand' : 'fill-none'}`}
-          strokeWidth={1.9}
-          aria-hidden="true"
-        />
-      </span>
-    </button>
-  );
-}
-
 export function VehicleCard({
   vehicle,
-  isWishlisted,
-  onToggleWishlist,
   layout = 'carousel',
 }: VehicleCardProps) {
   const isList = layout === 'list';
@@ -82,16 +42,10 @@ export function VehicleCard({
         }`}
       >
         {vehicle.demandTag ? (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 max-w-[calc(100%-54px)]">
+          <span className="pointer-events-none absolute left-2.5 top-2.5 max-w-[calc(100%-20px)]">
             <DemandTag tag={vehicle.demandTag} />
           </span>
         ) : null}
-
-        <WishlistHeartButton
-          vehicleName={vehicle.name}
-          isWishlisted={isWishlisted}
-          onPress={() => onToggleWishlist(vehicle.id)}
-        />
       </div>
 
       {isList ? (

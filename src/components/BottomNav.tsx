@@ -1,4 +1,4 @@
-import {Heart, Search, Sparkles} from 'lucide-react';
+import {Search, Sparkles} from 'lucide-react';
 import type {ComponentType} from 'react';
 import type {BottomNavTab} from '../types/explore';
 
@@ -15,7 +15,6 @@ interface NavItemConfig {
 
 const NAV_ITEMS: readonly NavItemConfig[] = [
   {id: 'explore', label: 'Explore', icon: Search},
-  {id: 'wishlist', label: 'Wishlist', icon: Heart},
   {id: 'rizz-ai', label: 'Rizz AI', icon: Sparkles},
 ] as const;
 
@@ -25,7 +24,7 @@ export function BottomNav({activeTab, onTabPress}: BottomNavProps) {
       aria-label="Primary navigation"
       className="relative z-40 w-full shrink-0 border-t border-border-hairline bg-white pb-safe"
     >
-      <div className="grid h-[62px] grid-cols-3 items-center px-2">
+      <div className="grid h-[62px] grid-cols-2 items-center px-2">
         {NAV_ITEMS.map(({id, label, icon: Icon}) => {
           const isActive = activeTab === id;
           return (

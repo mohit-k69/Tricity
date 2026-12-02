@@ -6,8 +6,6 @@ import {VehicleCard} from './VehicleCard';
 interface LocationCarSectionProps {
   title: string;
   vehicles: readonly VehicleListing[];
-  savedWishlistIds: ReadonlySet<string>;
-  onToggleWishlist: (vehicleId: string) => void;
   /** Opens the full list for this city. */
   onSeeAll: () => void;
   savedScrollLeft?: number;
@@ -17,8 +15,6 @@ interface LocationCarSectionProps {
 export function LocationCarSection({
   title,
   vehicles,
-  savedWishlistIds,
-  onToggleWishlist,
   onSeeAll,
   savedScrollLeft = 0,
   onScrollPositionChange,
@@ -74,8 +70,6 @@ export function LocationCarSection({
           <VehicleCard
             key={vehicle.id}
             vehicle={vehicle}
-            isWishlisted={savedWishlistIds.has(vehicle.id)}
-            onToggleWishlist={onToggleWishlist}
           />
         ))}
       </div>

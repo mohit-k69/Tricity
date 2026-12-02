@@ -12,15 +12,13 @@ interface CityListingsScreenProps {
   vehicles: readonly VehicleListing[];
   sort: VehicleSortOption;
   onSortChange: (sort: VehicleSortOption) => void;
-  savedWishlistIds: ReadonlySet<string>;
-  onToggleWishlist: (vehicleId: string) => void;
   onBack: () => void;
 }
 
 /** Every listing for one city, as a single sortable vertical list. */
 export const CityListingsScreen = forwardRef<HTMLDivElement, CityListingsScreenProps>(
   function CityListingsScreen(
-    {title, placeName, vehicles, sort, onSortChange, savedWishlistIds, onToggleWishlist, onBack},
+    {title, placeName, vehicles, sort, onSortChange, onBack},
     scrollRef,
   ) {
     const {isScrolled, onScroll} = useScrolled();
@@ -43,8 +41,6 @@ export const CityListingsScreen = forwardRef<HTMLDivElement, CityListingsScreenP
             placeName={placeName}
             sort={sort}
             onSortChange={onSortChange}
-            savedWishlistIds={savedWishlistIds}
-            onToggleWishlist={onToggleWishlist}
           />
         </main>
       </div>

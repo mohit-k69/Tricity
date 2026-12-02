@@ -31,8 +31,6 @@ interface ExploreScreenProps {
   homeScrollRef: RefObject<HTMLDivElement | null>;
   selectedLocation: LocationFilter;
   onSelectLocation: (location: LocationFilter) => void;
-  savedWishlistIds: ReadonlySet<string>;
-  onToggleWishlist: (vehicleId: string) => void;
   /** The pushed screen. Kept after closing so it stays visible while sliding away. */
   detail: ExploreDetail | null;
   isDetailOpen: boolean;
@@ -50,8 +48,6 @@ export function ExploreScreen({
   homeScrollRef,
   selectedLocation,
   onSelectLocation,
-  savedWishlistIds,
-  onToggleWishlist,
   detail,
   isDetailOpen,
   onOpenDetail,
@@ -124,8 +120,6 @@ export function ExploreScreen({
                 key={city}
                 title={title}
                 vehicles={SAMPLE_VEHICLES_BY_CITY[city]}
-                savedWishlistIds={savedWishlistIds}
-                onToggleWishlist={onToggleWishlist}
                 onSeeAll={() => onOpenDetail({kind: 'city', city})}
                 savedScrollLeft={carouselScrollPositionsRef.current[city]}
                 onScrollPositionChange={(scrollLeft) => {
@@ -142,8 +136,6 @@ export function ExploreScreen({
               placeName={selectedLocation}
               sort={listSort}
               onSortChange={onListSortChange}
-              savedWishlistIds={savedWishlistIds}
-              onToggleWishlist={onToggleWishlist}
             />
           </div>
         )}
@@ -160,8 +152,6 @@ export function ExploreScreen({
         vehicles={SAMPLE_VEHICLES_BY_CITY[detail.city]}
         sort={listSort}
         onSortChange={onListSortChange}
-        savedWishlistIds={savedWishlistIds}
-        onToggleWishlist={onToggleWishlist}
         onBack={onCloseDetail}
       />
     ) : detail?.kind === 'notifications' ? (

@@ -208,3 +208,41 @@
   border-top-left-radius: 50% var(--dome-height);
   border-top-right-radius: 50% var(--dome-height);
 }
+
+/* First-visit Rizz AI guide */
+@keyframes guide-hand {
+  0%,
+  100% {
+    transform: translateY(-14px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes guide-ring {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.06);
+  }
+}
+
+.animate-guide-hand {
+  animation: guide-hand 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.animate-guide-ring {
+  animation: guide-ring 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-guide-hand,
+  .animate-guide-ring {
+    animation: none;
+  }
+}

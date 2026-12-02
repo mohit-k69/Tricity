@@ -15,8 +15,6 @@ interface VehicleListProps {
   placeName: string;
   sort: VehicleSortOption;
   onSortChange: (sort: VehicleSortOption) => void;
-  savedWishlistIds: ReadonlySet<string>;
-  onToggleWishlist: (vehicleId: string) => void;
 }
 
 const STAGGER_MS = 30;
@@ -28,8 +26,6 @@ export function VehicleList({
   placeName,
   sort,
   onSortChange,
-  savedWishlistIds,
-  onToggleWishlist,
 }: VehicleListProps) {
   const [isSortOpen, setIsSortOpen] = useState(false);
   const sortButtonRef = useRef<HTMLButtonElement>(null);
@@ -112,8 +108,6 @@ export function VehicleList({
             <VehicleCard
               vehicle={vehicle}
               layout="list"
-              isWishlisted={savedWishlistIds.has(vehicle.id)}
-              onToggleWishlist={onToggleWishlist}
             />
           </li>
         ))}

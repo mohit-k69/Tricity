@@ -1,4 +1,4 @@
-import {ArrowUp, Heart, Mic, Sparkles} from 'lucide-react';
+import {ArrowUp, Mic, Sparkles} from 'lucide-react';
 import {useLayoutEffect, useRef, useState} from 'react';
 import type {ChatMessage} from '../hooks/useRizzChat';
 import {useSpeechRecognition} from '../hooks/useSpeechRecognition';
@@ -10,8 +10,6 @@ interface RizzAiScreenProps {
   messages: readonly ChatMessage[];
   isReplying: boolean;
   onSendMessage: (text: string) => void;
-  savedWishlistIds: ReadonlySet<string>;
-  onToggleWishlist: (vehicleId: string) => void;
   onShowMessage: (text: string) => void;
 }
 
@@ -28,8 +26,6 @@ export function RizzAiScreen({
   messages,
   isReplying,
   onSendMessage,
-  savedWishlistIds,
-  onToggleWishlist,
   onShowMessage,
 }: RizzAiScreenProps) {
   const hasMessages = messages.length > 0;
@@ -64,8 +60,6 @@ export function RizzAiScreen({
                   <AssistantMessage
                     text={message.text}
                     vehicles={message.vehicles ?? []}
-                    savedWishlistIds={savedWishlistIds}
-                    onToggleWishlist={onToggleWishlist}
                   />
                 )}
               </li>
@@ -150,13 +144,9 @@ function AssistantAvatar() {
 function AssistantMessage({
   text,
   vehicles,
-  savedWishlistIds,
-  onToggleWishlist,
 }: {
   text: string;
   vehicles: readonly VehicleListing[];
-  savedWishlistIds: ReadonlySet<string>;
-  onToggleWishlist: (vehicleId: string) => void;
 }) {
   return (
     <div className="flex gap-2.5">
@@ -172,8 +162,6 @@ function AssistantMessage({
               <ChatVehicleRow
                 key={vehicle.id}
                 vehicle={vehicle}
-                isWishlisted={savedWishlistIds.has(vehicle.id)}
-                onToggleWishlist={onToggleWishlist}
               />
             ))}
           </ul>
@@ -185,15 +173,11 @@ function AssistantMessage({
 
 function ChatVehicleRow({
   vehicle,
-  isWishlisted,
-  onToggleWishlist,
 }: {
   vehicle: VehicleListing;
-  isWishlisted: boolean;
-  onToggleWishlist: (vehicleId: string) => void;
 }) {
   return (
-    <li className="flex items-center gap-3 bg-white py-2.5 pl-2.5 pr-1">
+    <li className="flex items-center gap-3 bg-white px-2.5 py-2.5">
       <div aria-hidden="true" className="h-12 w-12 shrink-0 rounded-xl bg-[#efefef]" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -218,25 +202,6 @@ function ChatVehicleRow({
           {vehicle.demandTag ? <DemandTag tag={vehicle.demandTag} /> : null}
         </div>
       </div>
-      <button
-        type="button"
-        aria-pressed={isWishlisted}
-        aria-label={
-          isWishlisted
-            ? `Remove ${vehicle.name} from Wishlist`
-            : `Save ${vehicle.name} to Wishlist`
-        }
-        onClick={() => onToggleWishlist(vehicle.id)}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45"
-      >
-        <Heart
-          className={`h-[18px] w-[18px] ${
-            isWishlisted ? 'fill-brand text-brand' : 'text-ink-primary'
-          }`}
-          strokeWidth={1.9}
-          aria-hidden="true"
-        />
-      </button>
     </li>
   );
 }

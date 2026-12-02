@@ -11,22 +11,28 @@ import {ProfileSheet} from './components/ProfileSheet';
 import {RizzAiScreen} from './components/RizzAiScreen';
 import {SlideStack} from './components/SlideStack';
 import {Toast, useToast} from './components/Toast';
-import {WishlistScreen} from './components/WishlistScreen';
+import {RizzGuide} from './components/RizzGuide';
 import {useAuth} from './hooks/useAuth';
 import {useRizzChat} from './hooks/useRizzChat';
-import {useWishlist} from './hooks/useWishlist';
-import {
-  BOTTOM_NAV_TABS,
-  type BottomNavTab,
-  type LocationFilter,
-  type WishlistCategoryFilter,
-} from './types/explore';
+import {BOTTOM_NAV_TABS, type BottomNavTab, type LocationFilter} from './types/explore';
 import type {TestDriveNotification} from './types/notification';
 import {initialsFor} from './utils/authValidation';
+import {isFirstVisit, markGuideSeen} from './utils/firstVisitGuide';
 import type {VehicleSortOption} from './utils/sortVehicles';
 
 /** Test-drive updates will come from the bookings backend; empty until then. */
 const NO_NOTIFICATIONS: readonly TestDriveNotification[] = [];
+
+/** Delay before the first-visit guide appears, so the app is seen first. */
+const GUIDE_DELAY_MS = 1500;
+
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 /** Marks the history entry we push when a screen opens inside Explore. */
 const EXPLORE_DETAIL_HISTORY_KEY = 'tricityExploreDetail';
@@ -36,9 +42,6 @@ export default function App() {
   const [selectedLocation, setSelectedLocation] = useState<LocationFilter>('All');
   // Remembered across cities for the session: a buyer sorting by price usually wants it everywhere.
   const [listSort, setListSort] = useState<VehicleSortOption>('recommended');
-  // Lives here (not in WishlistScreen) so the chosen category survives tab switches.
-  const [wishlistCategory, setWishlistCategory] =
-    useState<WishlistCategoryFilter>('All');
 
   // Screen pushed on top of Explore (a city's full list, or notifications).
   // `exploreDetail` is kept after closing so it stays drawn while sliding away.
@@ -46,12 +49,41 @@ export default function App() {
   const [isExploreDetailOpen, setIsExploreDetailOpen] = useState(false);
 
   const exploreHomeScrollRef = useRef<HTMLDivElement>(null);
-  const {savedIdSet, savedVehicles, toggleWishlist, removeFromWishlist} =
-    useWishlist();
   const rizzChat = useRizzChat();
   const {toast, showToast} = useToast();
   const auth = useAuth();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  // One-time guide pointing first-time visitors to Rizz AI (the RAG demo).
+  const [isGuideEligible, setIsGuideEligible] = useState(() =>
+    isFirstVisit(browserStorage()),
+  );
+  const [isGuideVisible, setIsGuideVisible] = useState(false);
+
+  const finishGuide = useCallback(() => {
+    markGuideSeen(browserStorage());
+    setIsGuideEligible(false);
+    setIsGuideVisible(false);
+  }, []);
+
+  // Show it only on the Explore home with nothing else open, after a pause.
+  // Signing in or opening Rizz AI first means it's no longer needed.
+  const isCalmExploreHome =
+    activeTab === 'explore' && !isExploreDetailOpen && !isProfileOpen;
+  useEffect(() => {
+    if (!isGuideEligible) return;
+    if (auth.user || activeTab === 'rizz-ai') {
+      finishGuide();
+      return;
+    }
+    if (!isCalmExploreHome || isGuideVisible) return;
+    const timeout = window.setTimeout(() => {
+      setIsGuideVisible(true);
+      // Remember straight away: it is shown once, even if they reload or leave.
+      markGuideSeen(browserStorage());
+    }, GUIDE_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [isGuideEligible, isGuideVisible, isCalmExploreHome, activeTab, auth.user, finishGuide]);
 
   const openExploreDetail = (detail: ExploreDetail) => {
     setExploreDetail(detail);
@@ -93,8 +125,6 @@ export default function App() {
     setActiveTab(tab);
   };
 
-  const goToExplore = () => setActiveTab('explore');
-
   return (
     <MobileContainer>
       <div className="relative min-h-0 flex-1">
@@ -106,8 +136,6 @@ export default function App() {
               homeScrollRef={exploreHomeScrollRef}
               selectedLocation={selectedLocation}
               onSelectLocation={setSelectedLocation}
-              savedWishlistIds={savedIdSet}
-              onToggleWishlist={toggleWishlist}
               detail={exploreDetail}
               isDetailOpen={isExploreDetailOpen}
               onOpenDetail={openExploreDetail}
@@ -120,21 +148,11 @@ export default function App() {
               listSort={listSort}
               onListSortChange={setListSort}
             />,
-            <WishlistScreen
-              key="wishlist"
-              savedVehicles={savedVehicles}
-              selectedCategory={wishlistCategory}
-              onSelectCategory={setWishlistCategory}
-              onRemoveVehicle={removeFromWishlist}
-              onExploreCars={goToExplore}
-            />,
             <RizzAiScreen
               key="rizz-ai"
               messages={rizzChat.messages}
               isReplying={rizzChat.isReplying}
               onSendMessage={rizzChat.sendMessage}
-              savedWishlistIds={savedIdSet}
-              onToggleWishlist={toggleWishlist}
               onShowMessage={showToast}
             />,
           ]}
@@ -143,6 +161,16 @@ export default function App() {
       </div>
 
       <BottomNav activeTab={activeTab} onTabPress={handleTabPress} />
+
+      {isGuideVisible ? (
+        <RizzGuide
+          onTryRizzAi={() => {
+            finishGuide();
+            setActiveTab('rizz-ai');
+          }}
+          onDismiss={finishGuide}
+        />
+      ) : null}
 
       <ProfileSheet
         isOpen={isProfileOpen}

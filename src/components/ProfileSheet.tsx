@@ -230,7 +230,7 @@ function GuestView({
         Sign in or sign up
       </h2>
       <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">
-        Save cars across devices and book test drives.
+        Book test drives and keep your details in one place.
       </p>
 
       <button
