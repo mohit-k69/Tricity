@@ -1,0 +1,618 @@
+{
+  "about": "Retrieval evaluation set for Rizz. Relevance was judged from the text of each policy section and car summary before any search was run. Grade 2 = answers the question / clearly fits; grade 1 = partly relevant or useful context. Anything not listed is grade 0. Car queries are judged only among cars that pass their hard filters; cars outside the filters must never be returned. Queries marked holdout were added after the first run, judged before they were run, and are reported separately: they check that the choice made on the main set holds on queries it was not chosen on.",
+  "policy_ids": {
+    "financing-sec-1": "Financing: eligibility, down payment, tenure, zero-down exception",
+    "financing-sec-2": "Financing: interest rate tiers by CIBIL score, EV green loan discount",
+    "financing-sec-3": "Financing: processing fees, foreclosure, partial prepayment",
+    "financing-sec-4": "Financing: KYC and income documents, approval timeline, Delivery Order",
+    "test_drive_booking-sec-1": "Test drives: licence, age, route, home test drives",
+    "test_drive_booking-sec-2": "Reserved and sold vehicles, waitlist",
+    "test_drive_booking-sec-3": "Booking token amounts, 7-day reservation, 15-day price lock",
+    "test_drive_booking-sec-4": "Booking cancellation and token refund schedule",
+    "trade_in-sec-1": "Trade-in eligibility, excluded vehicles, cars with an active loan",
+    "trade_in-sec-2": "Trade-in inspection, valuation validity, documents (RC, Forms 29/30)",
+    "trade_in-sec-3": "Exchange bonus amounts, no bonus on cash buyouts, RC transfer",
+    "warranty_returns-sec-1": "Manufacturer warranty, EV battery warranty, extended warranty",
+    "warranty_returns-sec-2": "7-day / 300 km exchange and return guarantee, refunds after RTO registration",
+    "warranty_returns-sec-3": "What voids the warranty (aftermarket electricals, waterlogging)",
+    "warranty_returns-sec-4": "Roadside assistance, EV flatbed towing"
+  },
+  "queries": [
+    {
+      "id": "P01",
+      "kind": "policy",
+      "category": "exact keyword",
+      "query": "CIBIL 750 interest rate",
+      "relevant": {
+        "financing-sec-2": 2
+      },
+      "note": "The rate tiers list 'CIBIL 750 and above: 8.40% - 8.85%'."
+    },
+    {
+      "id": "P02",
+      "kind": "policy",
+      "category": "exact keyword",
+      "query": "HDFC foreclosure charges",
+      "relevant": {
+        "financing-sec-3": 2
+      },
+      "note": "Foreclosure rules name HDFC Bank and ICICI Bank."
+    },
+    {
+      "id": "P03",
+      "kind": "policy",
+      "category": "exact policy terminology",
+      "query": "RTO Forms 29 and 30",
+      "relevant": {
+        "trade_in-sec-2": 2
+      },
+      "note": "Listed under the trade-in mandatory documents."
+    },
+    {
+      "id": "P04",
+      "kind": "policy",
+      "category": "exact policy terminology",
+      "query": "hydrostatic lock waterlogging",
+      "relevant": {
+        "warranty_returns-sec-3": 2
+      },
+      "note": "'Waterlogging damage (hydrostatic lock)' voids the warranty."
+    },
+    {
+      "id": "P05",
+      "kind": "policy",
+      "category": "exact policy terminology",
+      "query": "Is the on-road price locked after I pay the booking token?",
+      "relevant": {
+        "test_drive_booking-sec-3": 2
+      },
+      "note": "'Price Protection: the on-road price is locked for 15 days from the booking date'."
+    },
+    {
+      "id": "P06",
+      "kind": "policy",
+      "category": "paraphrased / refund",
+      "query": "Can I get my money back if I change my mind after booking a car?",
+      "relevant": {
+        "test_drive_booking-sec-4": 2,
+        "warranty_returns-sec-2": 1
+      },
+      "note": "The token refund schedule answers it; the post-delivery return guarantee is related."
+    },
+    {
+      "id": "P07",
+      "kind": "policy",
+      "category": "paraphrased / booking",
+      "query": "How much do I need to pay upfront to reserve a car?",
+      "relevant": {
+        "test_drive_booking-sec-3": 2,
+        "financing-sec-1": 1
+      },
+      "note": "Token amounts answer it; the loan down payment is related."
+    },
+    {
+      "id": "P08",
+      "kind": "policy",
+      "category": "paraphrased / booking",
+      "query": "What happens if the car I like has already been taken by another buyer?",
+      "relevant": {
+        "test_drive_booking-sec-2": 2
+      },
+      "note": "Reserved cars and the waitlist."
+    },
+    {
+      "id": "P09",
+      "kind": "policy",
+      "category": "paraphrased / exchange",
+      "query": "Will you take my old car even if I still owe the bank money on it?",
+      "relevant": {
+        "trade_in-sec-1": 2,
+        "trade_in-sec-3": 1
+      },
+      "note": "'Cars with an active loan are accepted'; the exchange payout rules are related."
+    },
+    {
+      "id": "P10",
+      "kind": "policy",
+      "category": "paraphrased",
+      "query": "My new car broke down on the highway, who do I call?",
+      "relevant": {
+        "warranty_returns-sec-4": 2
+      },
+      "note": "Roadside assistance."
+    },
+    {
+      "id": "P11",
+      "kind": "policy",
+      "category": "paraphrased",
+      "query": "Will adding a louder sound system to my car cause problems with the guarantee?",
+      "relevant": {
+        "warranty_returns-sec-3": 2
+      },
+      "note": "'High-wattage audio amplifiers' that splice factory wiring void the warranty. No shared keywords."
+    },
+    {
+      "id": "P12",
+      "kind": "policy",
+      "category": "keyword + semantic / refund",
+      "query": "refund of booking token after 10 days",
+      "relevant": {
+        "test_drive_booking-sec-4": 2
+      },
+      "note": "'Days 8 to 14 after booking: 50% of the booking token is refunded'."
+    },
+    {
+      "id": "P13",
+      "kind": "policy",
+      "category": "keyword + semantic / exchange",
+      "query": "exchange bonus for a car above 15 lakh",
+      "relevant": {
+        "trade_in-sec-3": 2
+      },
+      "note": "Rs 35,000 bonus at or above Rs 15,00,000. 'Exchange' also appears in the return guarantee, which does not answer this."
+    },
+    {
+      "id": "P14",
+      "kind": "policy",
+      "category": "exchange / refund",
+      "query": "Can I return my car within a week of delivery?",
+      "relevant": {
+        "warranty_returns-sec-2": 2
+      },
+      "note": "The 7-day / 300 km exchange and return guarantee."
+    },
+    {
+      "id": "P15",
+      "kind": "policy",
+      "category": "cancellation",
+      "query": "cancel booking within 7 days full refund",
+      "relevant": {
+        "test_drive_booking-sec-4": 2,
+        "test_drive_booking-sec-2": 1
+      },
+      "note": "Refund schedule; the waitlist section covers a buyer cancelling within 7 days."
+    },
+    {
+      "id": "P16",
+      "kind": "policy",
+      "category": "booking",
+      "query": "Do I need a driving licence for a test drive?",
+      "relevant": {
+        "test_drive_booking-sec-1": 2
+      },
+      "note": "Driver requirements."
+    },
+    {
+      "id": "P17",
+      "kind": "policy",
+      "category": "paraphrased / booking",
+      "query": "Can someone bring the car to my house so I can try it?",
+      "relevant": {
+        "test_drive_booking-sec-1": 2
+      },
+      "note": "Home test drives within 15 km of a hub."
+    },
+    {
+      "id": "P18",
+      "kind": "policy",
+      "category": "paraphrased",
+      "query": "What paperwork do I need for a car loan?",
+      "relevant": {
+        "financing-sec-4": 2,
+        "financing-sec-1": 1
+      },
+      "note": "KYC and income documents; eligibility is related."
+    },
+    {
+      "id": "P19",
+      "kind": "policy",
+      "category": "keyword + semantic",
+      "query": "zero down payment loan for an electric car",
+      "relevant": {
+        "financing-sec-1": 2,
+        "financing-sec-2": 1
+      },
+      "note": "Zero-down exception and EV down payment; the EV green loan discount is related."
+    },
+    {
+      "id": "P20",
+      "kind": "policy",
+      "category": "keyword + semantic",
+      "query": "battery warranty on EVs",
+      "relevant": {
+        "warranty_returns-sec-1": 2
+      },
+      "note": "8-year / 1,60,000 km battery pack warranty."
+    },
+    {
+      "id": "C01",
+      "kind": "car",
+      "category": "structured vehicle constraints",
+      "query": "electric car",
+      "filters": {
+        "fuel_type": "EV",
+        "stock_status": "available"
+      },
+      "relevant": {
+        "CAR-003": 2,
+        "CAR-024": 2,
+        "CAR-033": 2,
+        "CAR-044": 2
+      },
+      "note": "Every available EV. CAR-034 is an EV but reserved, so it must not appear."
+    },
+    {
+      "id": "C02",
+      "kind": "car",
+      "category": "structured vehicle constraints",
+      "query": "7 seater diesel",
+      "filters": {
+        "seating_capacity": 7,
+        "fuel_type": "Diesel",
+        "max_price_inr": 2500000
+      },
+      "relevant": {
+        "CAR-007": 2,
+        "CAR-016": 2,
+        "CAR-025": 2,
+        "CAR-032": 2,
+        "CAR-049": 2
+      },
+      "note": "Every 7-seat diesel at or under Rs 25 lakh (CAR-008 is Rs 26.4 lakh)."
+    },
+    {
+      "id": "C03",
+      "kind": "car",
+      "category": "subjective driving preference",
+      "query": "comfortable for long highway drives with the family",
+      "filters": {
+        "body_type": "SUV",
+        "max_price_inr": 2500000
+      },
+      "relevant": {
+        "CAR-030": 2,
+        "CAR-032": 2,
+        "CAR-049": 2,
+        "CAR-047": 2,
+        "CAR-005": 1,
+        "CAR-006": 1,
+        "CAR-021": 1,
+        "CAR-028": 1,
+        "CAR-020": 1,
+        "CAR-022": 1,
+        "CAR-048": 1
+      },
+      "note": "Summaries that say comfortable/plush + family + highway or long distance get 2; partial matches 1."
+    },
+    {
+      "id": "C04",
+      "kind": "car",
+      "category": "subjective driving preference",
+      "query": "easy to drive in city traffic",
+      "filters": {
+        "transmission": "Automatic",
+        "max_price_inr": 1200000
+      },
+      "relevant": {
+        "CAR-011": 2,
+        "CAR-014": 2,
+        "CAR-037": 2,
+        "CAR-039": 2,
+        "CAR-040": 2,
+        "CAR-043": 2,
+        "CAR-013": 1,
+        "CAR-015": 1,
+        "CAR-041": 1
+      },
+      "note": "Summaries about painless traffic, easy/light driving and city use get 2."
+    },
+    {
+      "id": "C05",
+      "kind": "car",
+      "category": "subjective driving preference",
+      "query": "big boot for luggage on road trips",
+      "filters": {
+        "max_price_inr": 2000000
+      },
+      "relevant": {
+        "CAR-004": 2,
+        "CAR-021": 2,
+        "CAR-024": 2,
+        "CAR-047": 2,
+        "CAR-023": 1,
+        "CAR-048": 1,
+        "CAR-015": 1,
+        "CAR-041": 1
+      },
+      "note": "Boots of 446 litres or more described as large get 2; 380-465 litres 1. The Swift and Triber summaries say the boot is tiny."
+    },
+    {
+      "id": "C06",
+      "kind": "car",
+      "category": "subjective driving preference",
+      "query": "fun to drive with sporty handling",
+      "filters": {
+        "transmission": "Automatic",
+        "max_price_inr": 2100000
+      },
+      "relevant": {
+        "CAR-019": 2,
+        "CAR-018": 2,
+        "CAR-026": 2,
+        "CAR-004": 2,
+        "CAR-006": 1
+      },
+      "note": "Hot hatch, quickest compact SUV, enthusiast sedans."
+    },
+    {
+      "id": "C07",
+      "kind": "car",
+      "category": "subjective driving preference",
+      "query": "good for hill drives and rough roads",
+      "filters": {
+        "fuel_type": "Diesel"
+      },
+      "relevant": {
+        "CAR-007": 2,
+        "CAR-029": 2,
+        "CAR-050": 2,
+        "CAR-008": 2,
+        "CAR-016": 1,
+        "CAR-032": 1,
+        "CAR-035": 1,
+        "CAR-005": 1
+      },
+      "note": "Ghats, off-road and hill SUVs get 2; summaries mentioning hill trips in passing 1."
+    },
+    {
+      "id": "C08",
+      "kind": "car",
+      "category": "subjective driving preference",
+      "query": "cheapest to run for a daily office commute",
+      "filters": {
+        "max_price_inr": 1500000
+      },
+      "relevant": {
+        "CAR-001": 2,
+        "CAR-013": 2,
+        "CAR-038": 2,
+        "CAR-046": 2,
+        "CAR-017": 1,
+        "CAR-003": 1,
+        "CAR-044": 1,
+        "CAR-042": 1,
+        "CAR-015": 1
+      },
+      "note": "CNG commuters described by running cost get 2; efficient or EV commuters 1."
+    },
+    {
+      "id": "C09",
+      "kind": "car",
+      "category": "subjective preference + stock",
+      "query": "comfortable back seat for elderly parents",
+      "filters": {
+        "max_price_inr": 2500000,
+        "stock_status": "available"
+      },
+      "relevant": {
+        "CAR-023": 2,
+        "CAR-030": 2,
+        "CAR-024": 2,
+        "CAR-041": 1,
+        "CAR-011": 1,
+        "CAR-020": 1,
+        "CAR-048": 1
+      },
+      "note": "Parent-carrying, rear-seat comfort and reclining rear seats get 2. The Innova Hycross fits but is reserved, so it must not appear."
+    },
+    {
+      "id": "C10",
+      "kind": "car",
+      "category": "exact keyword (car)",
+      "query": "4x4 off-road",
+      "filters": {},
+      "relevant": {
+        "CAR-045": 2,
+        "CAR-029": 2,
+        "CAR-007": 1
+      },
+      "note": "The Jimny is the only '4x4'; the Thar Roxx is an off-roader; the Scorpio N is built for broken roads."
+    },
+    {
+      "id": "H01",
+      "kind": "policy",
+      "holdout": true,
+      "category": "exact policy terminology",
+      "query": "Delivery Order",
+      "relevant": {
+        "financing-sec-4": 2
+      },
+      "note": "Delivery is scheduled only after the bank's Delivery Order (DO)."
+    },
+    {
+      "id": "H02",
+      "kind": "policy",
+      "holdout": true,
+      "category": "exact policy terminology",
+      "query": "inventory-holding fee",
+      "relevant": {
+        "test_drive_booking-sec-4": 2
+      },
+      "note": "50% of the token is deducted as an inventory-holding fee on days 8-14."
+    },
+    {
+      "id": "H03",
+      "kind": "policy",
+      "holdout": true,
+      "category": "exact keyword",
+      "query": "processing fee waiver CIBIL 800",
+      "relevant": {
+        "financing-sec-3": 2
+      },
+      "note": "Processing fee waived for CIBIL 800+ in festive months."
+    },
+    {
+      "id": "H04",
+      "kind": "policy",
+      "holdout": true,
+      "category": "paraphrased / booking",
+      "query": "Can I take the test drive up to Kasauli?",
+      "relevant": {
+        "test_drive_booking-sec-1": 2
+      },
+      "note": "Hill drives toward Kasauli are not permitted. Kasauli also appears in the roadside assistance section, which does not answer this."
+    },
+    {
+      "id": "H05",
+      "kind": "policy",
+      "holdout": true,
+      "category": "exact keyword",
+      "query": "spare key missing deduction",
+      "relevant": {
+        "trade_in-sec-2": 2
+      },
+      "note": "Missing the spare key: Rs 5,000-12,000 deduction."
+    },
+    {
+      "id": "H06",
+      "kind": "policy",
+      "holdout": true,
+      "category": "exact policy terminology",
+      "query": "No-Transfer Liability Shield",
+      "relevant": {
+        "trade_in-sec-3": 2
+      },
+      "note": "Named guarantee in the exchange payout rules."
+    },
+    {
+      "id": "H07",
+      "kind": "policy",
+      "holdout": true,
+      "category": "paraphrased / cancellation",
+      "query": "What if I want a different colour after booking?",
+      "relevant": {
+        "test_drive_booking-sec-4": 2
+      },
+      "note": "Colour/variant switch within 14 days keeps 100% of the token."
+    },
+    {
+      "id": "H08",
+      "kind": "policy",
+      "holdout": true,
+      "category": "keyword + semantic / exchange",
+      "query": "Will you accept a flood damaged car in exchange?",
+      "relevant": {
+        "trade_in-sec-1": 2,
+        "warranty_returns-sec-3": 1
+      },
+      "note": "Flood-damaged cars are excluded from trade-in; waterlogging under warranty is related."
+    },
+    {
+      "id": "CH1",
+      "kind": "car",
+      "holdout": true,
+      "category": "subjective driving preference",
+      "query": "quiet cabin",
+      "filters": {
+        "fuel_type": "EV"
+      },
+      "relevant": {
+        "CAR-003": 2,
+        "CAR-024": 2,
+        "CAR-044": 2,
+        "CAR-033": 1
+      },
+      "note": "Near-silent / silent / quiet cabin get 2; 'silent EV performance' 1."
+    },
+    {
+      "id": "CH2",
+      "kind": "car",
+      "holdout": true,
+      "category": "subjective preference",
+      "query": "reliable with good resale value",
+      "filters": {
+        "max_price_inr": 1200000
+      },
+      "relevant": {
+        "CAR-040": 2
+      },
+      "note": "Only the Glanza summary talks about reliability and resale."
+    },
+    {
+      "id": "CH3",
+      "kind": "car",
+      "holdout": true,
+      "category": "keyword + semantic (car)",
+      "query": "safe car with a 5 star rating",
+      "filters": {
+        "max_price_inr": 1500000
+      },
+      "relevant": {
+        "CAR-002": 2,
+        "CAR-015": 2,
+        "CAR-042": 2,
+        "CAR-046": 2,
+        "CAR-013": 1,
+        "CAR-039": 1
+      },
+      "note": "5-star ratings get 2; 'respectable safety rating' and 'six airbags' 1."
+    },
+    {
+      "id": "CH4",
+      "kind": "car",
+      "holdout": true,
+      "category": "subjective preference",
+      "query": "spacious for a family of five with luggage",
+      "filters": {
+        "body_type": "SUV",
+        "max_price_inr": 2100000
+      },
+      "relevant": {
+        "CAR-028": 2,
+        "CAR-048": 2,
+        "CAR-047": 1,
+        "CAR-021": 1,
+        "CAR-023": 1,
+        "CAR-006": 1
+      },
+      "note": "Spacious cabin plus a big boot for families get 2; big boot or rear room alone 1."
+    },
+    {
+      "id": "CH5",
+      "kind": "car",
+      "holdout": true,
+      "category": "subjective driving preference",
+      "query": "smooth automatic for a senior driver",
+      "filters": {
+        "transmission": "Automatic",
+        "max_price_inr": 1100000
+      },
+      "relevant": {
+        "CAR-011": 2,
+        "CAR-041": 2,
+        "CAR-037": 1,
+        "CAR-014": 1,
+        "CAR-015": 1
+      },
+      "note": "Senior drivers / smooth CVT get 2; easy automatics 1."
+    },
+    {
+      "id": "CH6",
+      "kind": "car",
+      "holdout": true,
+      "category": "subjective preference + stock",
+      "query": "weekend trips to the mountains",
+      "filters": {
+        "stock_status": "available"
+      },
+      "relevant": {
+        "CAR-008": 2,
+        "CAR-035": 2,
+        "CAR-016": 1,
+        "CAR-025": 1,
+        "CAR-049": 1
+      },
+      "note": "Available cars whose summaries mention hill travel get 2; long journeys / bad roads 1. Hill SUVs that are reserved or sold must not appear."
+    }
+  ]
+}

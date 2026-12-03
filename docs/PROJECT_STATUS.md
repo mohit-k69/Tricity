@@ -259,3 +259,27 @@ inventory and dealer policies.
   the Vercel deployment.
 - The guide card calls Rizz AI "the RAG assistant", so connect real RAG before
   sharing the link with hiring managers.
+
+## Update: hybrid retrieval and RAG evaluation
+
+- **Audit:** cars had SQL filters followed by vector ranking. Policies were
+  vector-only. There was no full-text search, fusion or reranker anywhere.
+- **Now:** `match_cars_hybrid` and `match_policy_chunks_hybrid` (migration
+  `20261203150000`, additive) fuse PostgreSQL full-text search and pgvector
+  with Reciprocal Rank Fusion. Car filters still run first, so hard
+  constraints are never overridden. If embedding fails, policy search falls
+  back to full-text alone.
+- **Measured** on a local copy of production data (44 judged queries,
+  `npm run eval:retrieval`), nDCG@5 before → after:
+  - policies 0.961 → 0.990 (holdout 0.870 → 0.978);
+  - cars 0.741 → 0.823 (holdout 0.642 → 0.777);
+  - 0 hard-constraint violations.
+
+  An LLM reranker improved cars further but was not shipped (7.5 s per
+  call).
+
+- **Advisor:** `npm run eval:advisor` passes 8 grounding, citation,
+  missing-information, history and recommendation scenarios on real data.
+  One prompt rule was added after it found an irrelevant citation on a "not
+  covered" answer.
+- Details, dataset, examples and manual tests: `docs/RAG_EVALUATION.md`.

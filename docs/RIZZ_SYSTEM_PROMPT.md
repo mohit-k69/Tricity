@@ -18,15 +18,19 @@ unit test fails if they differ), kept here so it can be read and reviewed.
    - **`search_policies`**: `query`.
 3. `router.ts` runs each call through the decision gate:
 
-   | `search_cars` call           | Mode              | What runs                                                                                                                                                                                                                                         |
-   | ---------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | no `semantic_query`          | **Keyword / SQL** | No embedding call. `public.cars` via PostgREST: `ILIKE '%value%'` on make / model / city / fuel_type / transmission / body_type / color, `seating_capacity =`, `price_inr <= max_price_inr`, `stock_status =`; `ORDER BY price_inr ASC`, limit 5. |
-   | `semantic_query`, no filters | **Semantic**      | Embed the query (`EMBEDDING_MODEL`, default `openai/text-embedding-3-small`, 1536 dims) → `match_cars` RPC, ranked by `1 - (embedding <=> query_embedding)` DESC, limit 5.                                                                        |
-   | `semantic_query` + filters   | **Hybrid**        | Same RPC; every non-null filter is applied in SQL first, then the remaining cars are ranked by cosine similarity.                                                                                                                                 |
-   | embedding call fails         | Keyword fallback  | The filters still answer, marked `fallback: embedding_failed`.                                                                                                                                                                                    |
+   | `search_cars` call           | Mode              | What runs                                                                                                                                                                                                                                                                                |
+   | ---------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | no `semantic_query`          | **Keyword / SQL** | No embedding call. `public.cars` via PostgREST: `ILIKE '%value%'` on make / model / city / fuel_type / transmission / body_type / color, `seating_capacity =`, `price_inr <= max_price_inr`, `stock_status =`; `ORDER BY price_inr ASC`, limit 5.                                        |
+   | `semantic_query`, no filters | **Semantic**      | Embed the query (`EMBEDDING_MODEL`, default `openai/text-embedding-3-small`, 1536 dims) → `match_cars_hybrid` RPC: full-text (any word of the query, over make, model, variant, body, fuel, transmission and summary) and cosine similarity, fused with Reciprocal Rank Fusion, limit 5. |
+   | `semantic_query` + filters   | **Hybrid**        | Same RPC; every non-null filter is applied in SQL first, and only the cars that pass are ranked, so similarity can never bring in a car that breaks a filter.                                                                                                                            |
+   | embedding call fails         | Keyword fallback  | The filters still answer, marked `fallback: embedding_failed`.                                                                                                                                                                                                                           |
 
-   `search_policies` embeds `query` → `match_policy_chunks` RPC → top 4
-   sections by cosine similarity, each with `doc_name` and `section_header`.
+   `search_policies` embeds `query` → `match_policy_chunks_hybrid` RPC → top
+   4 sections by Reciprocal Rank Fusion of full-text (sections containing
+   every word of the question) and cosine similarity, each with `doc_name`
+   and `section_header`. If the embedding call fails, full-text search
+   answers alone (mode `keyword`). Why these choices, and the measurements
+   behind them: `docs/RAG_EVALUATION.md`.
 
 4. Tool results go back to the model (prices pre-formatted as `₹x.xx Lakh`,
    CNG as km/kg, EV range in km). An empty car result tells the model to say
@@ -66,7 +70,7 @@ unit test fails if they differ), kept here so it can be read and reviewed.
 
 ## Database
 
-All three migrations are additive: they drop and replace nothing, so the
+All four migrations are additive: they drop and replace nothing, so the
 chat function and app that are live while they run keep working.
 
 `20261203120000_match_cars_and_policy_chunks.sql`:
@@ -95,9 +99,17 @@ signed-in users only; it answers `available`, `slot_taken`,
 about other people's bookings. The existing bookings RLS policies are kept
 as they are.
 
+`20261203150000_hybrid_retrieval.sql`: `match_cars_hybrid` and
+`match_policy_chunks_hybrid` (full-text + vector, fused with RRF), the
+`any_word_tsquery` helper and a full-text expression index on
+`policy_chunks.chunk_text`, all service role only. Tables, chunk ids and
+embeddings are unchanged, and `match_cars` / `match_policy_chunks` stay.
+
 No vector index is added: with filters applied first and an inventory of
 this size, an exact scan is fast and never drops filtered matches (an HNSW
 index can return fewer rows than asked for once filters are applied).
+`match_cars_hybrid` ranks a materialized set of the cars that passed the
+filters for the same reason.
 
 ## Abuse protection
 
@@ -317,8 +329,8 @@ In every other reply, "booking_action" is null.
 
 # Policies
 For questions about financing, test drives, bookings, cancellations, refunds, warranty, trade-in, documents or RTO transfer, call search_policies and answer from the returned sections. Keep "cars" as [].
-- Name the policy document by its doc_name in your answer (for example "As per our <doc_name>, ...") and list the doc_name and section_header in "citations".
-- If the sections don't answer the question, say so and offer to have the team help. Never guess a rule.
+- Name the policy document by its doc_name in your answer (for example "As per our <doc_name>, ...") and list the doc_name and section_header in "citations": only the sections that state what you say.
+- If the sections don't answer the question, say so, offer to have the team help, and leave "citations" empty. Never guess a rule.
 - Never promise a cash refund once a car's ownership has been permanently transferred at the RTO. Explain what the policy allows instead.
 - EMI figures: only quote rates, tenures or down payments stated by search_policies. Otherwise explain how financing works and say the team will confirm exact numbers.
 - Never promise a booking, price hold, approval or delivery date yourself.

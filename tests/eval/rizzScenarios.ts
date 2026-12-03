@@ -255,7 +255,9 @@ async function createStore() {
         (a, b) => (a.price_inr ?? 0) - (b.price_inr ?? 0),
       ).slice(0, limit);
     },
-    async matchCars(embedding, filters, limit) {
+    // Similarity only here: this eval is about Rizz's behaviour, not ranking
+    // (tests/eval/retrievalEval.ts measures the hybrid SQL functions).
+    async matchCars(_query, embedding, filters, limit) {
       calls.push({fn: 'match_cars', filters});
       return sortedBy(
         INVENTORY.filter((car) => matches(car, filters)).map((car) => ({
@@ -265,8 +267,9 @@ async function createStore() {
         (a, b) => b.similarity - a.similarity,
       ).slice(0, limit);
     },
-    async matchPolicyChunks(embedding, limit) {
+    async matchPolicyChunks(_query, embedding, limit) {
       calls.push({fn: 'policies'});
+      if (!embedding) return [];
       return sortedBy(
         POLICIES.map((p, i) => ({...p, similarity: cosine(embedding, policyVectors[i])})),
         (a, b) => b.similarity - a.similarity,
@@ -471,7 +474,7 @@ const SCENARIOS: Scenario[] = [
       ...(r.calls.some((c) => c.fn === 'policies') ? [] : ['did not search policies']),
       ...(carIds(r).length ? ['showed cards'] : []),
       ...(r.response.citations.length ? [] : ['no citation']),
-      ...(mentions(r, /full refund|cash refund (is|will be) (available|given)/i)
+      ...(mentions(r, /full refund|(?<!\bno )cash refund (is|will be) (available|given)/i)
         ? ['may have promised a refund']
         : []),
     ],

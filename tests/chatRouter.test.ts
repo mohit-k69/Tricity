@@ -41,6 +41,7 @@ import {
   EMBEDDING_DIMENSIONS,
   ilikeContains,
   normalizeCarSearchArgs,
+  policyResultForModel,
   ROUTER_TOOLS,
   searchCars,
   searchPolicies,
@@ -84,21 +85,27 @@ const policy = (doc_name: string, section_header: string, content = 'Rule text.'
 
 /** A store and embedder that record every call. */
 function fakes({cars = [car('A')], policies = [] as PolicyRow[], embedFails = false} = {}) {
-  const calls: {fn: string; filters?: CarFilters; limit: number}[] = [];
+  const calls: {
+    fn: string;
+    filters?: CarFilters;
+    limit: number;
+    query?: string;
+    embedded?: boolean;
+  }[] = [];
   const embedded: string[] = [];
   const store: RetrievalStore = {
     keywordSearchCars: async (filters, limit) => {
       calls.push({fn: 'keyword', filters, limit});
       return cars;
     },
-    matchCars: async (embedding, filters, limit) => {
+    matchCars: async (query, embedding, filters, limit) => {
       assert.equal(embedding.length, EMBEDDING_DIMENSIONS);
-      calls.push({fn: 'match_cars', filters, limit});
+      calls.push({fn: 'match_cars_hybrid', query, filters, limit});
       return cars.map((row) => ({...row, similarity: 0.91}));
     },
-    matchPolicyChunks: async (embedding, limit) => {
-      assert.equal(embedding.length, EMBEDDING_DIMENSIONS);
-      calls.push({fn: 'match_policy_chunks', limit});
+    matchPolicyChunks: async (query, embedding, limit) => {
+      if (embedding) assert.equal(embedding.length, EMBEDDING_DIMENSIONS);
+      calls.push({fn: 'match_policy_chunks_hybrid', query, embedded: embedding !== null, limit});
       return policies.slice(0, limit);
     },
   };
@@ -194,7 +201,7 @@ test('keyword mode skips the embedding API and queries cars directly (limit 5)',
   ]);
 });
 
-test('hybrid mode embeds semantic_query and sends the filters to match_cars', async () => {
+test('hybrid mode embeds semantic_query and sends it with the filters to match_cars_hybrid', async () => {
   const deps = fakes();
   const result = await searchCars(
     {semantic_query: 'comfortable for Shimla drives', body_type: 'SUV', max_price_inr: 2_000_000},
@@ -203,7 +210,12 @@ test('hybrid mode embeds semantic_query and sends the filters to match_cars', as
   assert.equal(result.mode, 'hybrid');
   assert.deepEqual(deps.embedded, ['comfortable for Shimla drives']);
   assert.deepEqual(deps.calls, [
-    {fn: 'match_cars', filters: {body_type: 'SUV', max_price_inr: 2_000_000}, limit: 5},
+    {
+      fn: 'match_cars_hybrid',
+      query: 'comfortable for Shimla drives',
+      filters: {body_type: 'SUV', max_price_inr: 2_000_000},
+      limit: 5,
+    },
   ]);
   assert.equal(result.cars[0].similarity, 0.91);
 });
@@ -219,13 +231,38 @@ test('if embedding fails, car search falls back to keyword mode', async () => {
   );
 });
 
-test('policy search embeds the query and returns the top 4 sections', async () => {
+test('policy search sends the question text and its embedding (hybrid), top 4 sections', async () => {
   const policies = ['A', 'B', 'C', 'D', 'E'].map((name) => policy(`${name} Policy`, 'Rules'));
   const deps = fakes({policies});
   const result = await searchPolicies({query: 'refund after RC transfer'}, deps);
+  assert.equal(result.mode, 'hybrid');
   assert.deepEqual(deps.embedded, ['refund after RC transfer']);
-  assert.deepEqual(deps.calls, [{fn: 'match_policy_chunks', limit: 4}]);
+  assert.deepEqual(deps.calls, [
+    {fn: 'match_policy_chunks_hybrid', query: 'refund after RC transfer', embedded: true, limit: 4},
+  ]);
   assert.equal(result.sections.length, 4);
+});
+
+test('if embedding fails, policy search still answers from full-text search', async () => {
+  const deps = fakes({
+    embedFails: true,
+    policies: [{...policy('Return & Refund Policy', 'RC'), similarity: null}],
+  });
+  const result = await searchPolicies({query: 'refund after RC transfer'}, deps);
+  assert.equal(result.mode, 'keyword');
+  assert.equal(result.fallback, 'embedding_failed');
+  assert.deepEqual(deps.calls, [
+    {
+      fn: 'match_policy_chunks_hybrid',
+      query: 'refund after RC transfer',
+      embedded: false,
+      limit: 4,
+    },
+  ]);
+  const seen = policyResultForModel(result);
+  assert.match(String(seen.note), /matched the words of the question/);
+  const [section] = seen.sections as Record<string, unknown>[];
+  assert.ok(!('similarity' in section));
 });
 
 test('the model sees lakh prices, km/kg for CNG, and a no-match note that never raises the budget', () => {
@@ -294,7 +331,7 @@ test('keyword SQL: ILIKE on text filters, exact seats/status, price ceiling, che
   ]);
 });
 
-test('match_cars RPC receives every filter (null when unused)', async () => {
+test('match_cars_hybrid RPC receives the query text and every filter (null when unused)', async () => {
   const rpcCalls: [string, Record<string, unknown>][] = [];
   const client = {
     from: () => {
@@ -305,10 +342,11 @@ test('match_cars RPC receives every filter (null when unused)', async () => {
       return {data: [], error: null};
     },
   } as unknown as SupabaseLike;
-  await createSupabaseStore(client).matchCars(vector(), {city: 'Mohali'}, 5);
+  await createSupabaseStore(client).matchCars('quiet cabin', vector(), {city: 'Mohali'}, 5);
   const [[fn, args]] = rpcCalls;
-  assert.equal(fn, 'match_cars');
-  assert.deepEqual(Object.keys(args), Object.keys(matchCarsArgs([], {}, 5)));
+  assert.equal(fn, 'match_cars_hybrid');
+  assert.deepEqual(Object.keys(args), Object.keys(matchCarsArgs('', [], {}, 5)));
+  assert.equal(args.query_text, 'quiet cabin');
   assert.equal(args.filter_city, 'Mohali');
   assert.equal(args.filter_make, null);
   assert.equal(args.match_count, 5);
@@ -317,8 +355,8 @@ test('match_cars RPC receives every filter (null when unused)', async () => {
     rpc: async () => ({data: null, error: {message: 'function does not exist'}}),
   } as unknown as SupabaseLike;
   await assert.rejects(
-    createSupabaseStore(failing).matchPolicyChunks(vector(), 4),
-    /match_policy_chunks failed/,
+    createSupabaseStore(failing).matchPolicyChunks('warranty', vector(), 4),
+    /match_policy_chunks_hybrid failed/,
   );
 });
 
@@ -445,7 +483,7 @@ test('a turn: route to tools, then answer with only real cars and retrieved cita
   ]);
   assert.deepEqual(response.router, [
     {tool: 'search_cars', mode: 'hybrid', result_count: 2},
-    {tool: 'search_policies', mode: 'semantic', result_count: 1},
+    {tool: 'search_policies', mode: 'hybrid', result_count: 1},
   ]);
 
   // First call: system prompt + today's date + allowed history + question, with tools.
@@ -611,7 +649,7 @@ test("policy rows: production's chunk_text column is read as content", async () 
       error: null,
     }),
   } as unknown as SupabaseLike;
-  const [row] = await createSupabaseStore(client).matchPolicyChunks(vector(), 4);
+  const [row] = await createSupabaseStore(client).matchPolicyChunks('warranty', vector(), 4);
   assert.deepEqual(row, {
     id: 'P1',
     doc_name: 'Warranty Policy',
@@ -622,7 +660,7 @@ test("policy rows: production's chunk_text column is read as content", async () 
 });
 
 test('match_cars args are the new overload only (never the old filter_fuel / filter_seats names)', () => {
-  const keys = Object.keys(matchCarsArgs(vector(), {color: 'Blue'}, 5));
+  const keys = Object.keys(matchCarsArgs('blue car', vector(), {color: 'Blue'}, 5));
   assert.ok(keys.includes('filter_color') && keys.includes('filter_fuel_type'));
   for (const old of ['filter_fuel', 'filter_seats', 'filter_max_price', 'filter_status']) {
     assert.ok(!keys.includes(old), old);

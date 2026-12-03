@@ -31,9 +31,15 @@ const rows = <T>(result: Result, what: string): T[] => {
   return Array.isArray(result.data) ? (result.data as T[]) : [];
 };
 
-/** `match_cars` arguments: every filter is sent, null when unused. */
-export function matchCarsArgs(embedding: number[], filters: CarFilters, limit: number) {
+/** `match_cars_hybrid` arguments: every filter is sent, null when unused. */
+export function matchCarsArgs(
+  query: string,
+  embedding: number[],
+  filters: CarFilters,
+  limit: number,
+) {
   return {
+    query_text: query,
     query_embedding: embedding,
     match_count: limit,
     filter_make: filters.make ?? null,
@@ -69,20 +75,25 @@ export function createSupabaseStore(client: SupabaseLike): RetrievalStore {
       return rows<CarRow>(result, 'Keyword car search');
     },
 
-    async matchCars(embedding, filters, limit) {
-      const result = await client.rpc('match_cars', matchCarsArgs(embedding, filters, limit));
-      return rows<CarRow>(result, 'match_cars');
+    async matchCars(query, embedding, filters, limit) {
+      const result = await client.rpc(
+        'match_cars_hybrid',
+        matchCarsArgs(query, embedding, filters, limit),
+      );
+      return rows<CarRow>(result, 'match_cars_hybrid');
     },
 
-    async matchPolicyChunks(embedding, limit) {
-      const result = await client.rpc('match_policy_chunks', {
+    async matchPolicyChunks(query, embedding, limit) {
+      const result = await client.rpc('match_policy_chunks_hybrid', {
+        query_text: query,
         query_embedding: embedding,
         match_count: limit,
       });
-      // Production's match_policy_chunks returns the text as `chunk_text`.
-      return rows<PolicyRow & {chunk_text?: string | null}>(result, 'match_policy_chunks').map(
-        ({chunk_text, ...row}) => ({...row, content: row.content ?? chunk_text ?? ''}),
-      );
+      // The section text comes back as `chunk_text`, as in public.policy_chunks.
+      return rows<PolicyRow & {chunk_text?: string | null}>(
+        result,
+        'match_policy_chunks_hybrid',
+      ).map(({chunk_text, ...row}) => ({...row, content: row.content ?? chunk_text ?? ''}));
     },
   };
 }

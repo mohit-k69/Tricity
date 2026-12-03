@@ -1,12 +1,12 @@
-# Release: chat function v5 (Rizz query router, rate limits, in-chat booking management)
+# Release: chat function v5 (Rizz query router, hybrid retrieval, rate limits, in-chat booking management)
 
 What ships:
 
-| Part     | Change                                                                                                                                                                                 | Reversible by                                 |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Database | `20261203120000`: new `match_cars` overload. `20261203130000`: `chat_rate_limits` + `chat_rate_limit_hit`. `20261203140000`: booking rules + `test_drive_availability`. Additive only. | Rollback SQL below (tested)                   |
-| Function | `chat` v5: router, consultative prompt, rate limits, read-only tools, `booking_action` hints. `verify_jwt = false` pinned in `supabase/config.toml`.                                   | Redeploy the v4 backup                        |
-| App      | 16 messages of history, "cars shown" notes, in-chat sign-in and booking panel. Works with v4 and v5 (with v4 there is simply no panel).                                                | Revert the merge on `main` (Vercel redeploys) |
+| Part     | Change                                                                                                                                                                                                                                                                                                            | Reversible by                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Database | `20261203120000`: new `match_cars` overload. `20261203130000`: `chat_rate_limits` + `chat_rate_limit_hit`. `20261203140000`: booking rules + `test_drive_availability`. `20261203150000`: hybrid search (`match_cars_hybrid`, `match_policy_chunks_hybrid`, a full-text index on policy sections). Additive only. | Rollback SQL below (tested)                   |
+| Function | `chat` v5: router with hybrid retrieval (full-text + vector, RRF), consultative prompt, rate limits, read-only tools, `booking_action` hints. `verify_jwt = false` pinned in `supabase/config.toml`.                                                                                                              | Redeploy the v4 backup                        |
+| App      | 16 messages of history, "cars shown" notes, in-chat sign-in and booking panel. Works with v4 and v5 (with v4 there is simply no panel).                                                                                                                                                                           | Revert the merge on `main` (Vercel redeploys) |
 
 **Behaviour change:** the chat function no longer touches bookings at all.
 Booking requests in the chat ("I want to reschedule my test drive") open a
@@ -76,11 +76,13 @@ supabase migration list --linked
 supabase db push --dry-run --linked
 ```
 
-Go on only if the dry run lists exactly these three, and nothing else:
+Go on only if the dry run lists exactly these four, and nothing else:
 
 - `20261203120000_match_cars_and_policy_chunks.sql`
 - `20261203130000_chat_rate_limits.sql`
 - `20261203140000_booking_rules.sql`
+- `20261203150000_hybrid_retrieval.sql` (needs `ilike_contains_pattern`
+  from `20261203120000`, so they go in the same push)
 
 `20261203140000` stops by itself if two confirmed bookings share a car and
 date (none do today). Its tests run against an empty scratch Postgres, never
@@ -113,12 +115,14 @@ Check (read-only): the original functions are untouched and the new ones
 exist.
 
 ```bash
-supabase db query --remote="$PROJECT_REF" --read-only "select p.oid::regprocedure, has_function_privilege('anon', p.oid, 'execute') as anon from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('match_cars', 'match_policy_chunks', 'chat_rate_limit_hit', 'ilike_contains_pattern') order by 1"
+supabase db query --remote="$PROJECT_REF" --read-only "select p.oid::regprocedure, has_function_privilege('anon', p.oid, 'execute') as anon from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('match_cars', 'match_policy_chunks', 'chat_rate_limit_hit', 'ilike_contains_pattern', 'match_cars_hybrid', 'match_policy_chunks_hybrid', 'any_word_tsquery') order by 1"
 ```
 
 Expected: two `match_cars` (the original with `anon = t`, the new one with
-`anon = f`), `match_policy_chunks` (`anon = t`, unchanged), and the two new
-helpers (`anon = f`). Rizz v4 should still answer in the app.
+`anon = f`), `match_policy_chunks` (`anon = t`, unchanged), and every new
+function with `anon = f`: `chat_rate_limit_hit`, `ilike_contains_pattern`,
+`match_cars_hybrid`, `match_policy_chunks_hybrid` and `any_word_tsquery`.
+Rizz v4 should still answer in the app.
 
 ```bash
 supabase db query --remote="$PROJECT_REF" --read-only "select tgname from pg_trigger where tgrelid = 'public.bookings'::regclass and not tgisinternal; select has_function_privilege('anon', 'public.test_drive_availability(text, date, text, uuid)', 'execute') as anon, has_function_privilege('authenticated', 'public.test_drive_availability(text, date, text, uuid)', 'execute') as signed_in"
@@ -143,6 +147,12 @@ Smoke test in the app, as a guest and signed in:
 - "Who are you?" gets an answer and no cards.
 - "Show me SUVs under 15 lakh" gets cards.
 - "Can I test drive the <a car from the cards>?" gets that car's card.
+- "Do I need RTO Forms 29 and 30 to trade in my car?" says yes and cites
+  `trade_in.md · 2. Inspection & Valuation Process`.
+- "Do you give a free car wash with every service?" says the policies don't
+  cover it, with no source chip.
+
+More checks: "Manual testing in the app" in `docs/RAG_EVALUATION.md`.
 
 After step 4, with a test account that has a booking:
 
@@ -155,7 +165,8 @@ After step 4, with a test account that has a booking:
 - Another account never sees that booking.
 
 Function logs (Dashboard, Edge Functions, `chat`, Logs) should show
-`search_cars` / `search_policies` lines and no `rate_limit_error`.
+`search_cars` / `search_policies` lines (`search_policies` with mode
+`hybrid`) and no `rate_limit_error`.
 
 ## 4. Release the app
 
@@ -185,7 +196,23 @@ supabase functions deploy chat --no-verify-jwt --project-ref "$PROJECT_REF" --wo
 ```
 
 **Database** (only after the app and function are rolled back; they need
-these). Booking rules:
+these). Hybrid search:
+
+```sql
+begin;
+drop function if exists public.match_policy_chunks_hybrid(
+  text, extensions.vector, integer, integer, integer
+);
+drop function if exists public.match_cars_hybrid(
+  text, extensions.vector, integer, text, text, text, text, text, text, integer, numeric, text,
+  text, integer, integer
+);
+drop index if exists public.policy_chunks_fts_idx;
+drop function if exists public.any_word_tsquery(text);
+commit;
+```
+
+Booking rules:
 
 ```sql
 begin;
@@ -214,15 +241,17 @@ commit;
 Then mark the migrations you rolled back as reverted:
 
 ```bash
-supabase migration repair 20261203120000 20261203130000 20261203140000 --status reverted --linked
+supabase migration repair 20261203120000 20261203130000 20261203140000 20261203150000 --status reverted --linked
 ```
 
 ## Later clean-up (separate release, once v5 has run cleanly)
 
-v5 calls only the new `match_cars` overload, with the service role. The
-original overload and the anon / authenticated grants on
-`match_policy_chunks` are then unused; remove them in a new migration so the
-public API key can no longer call them:
+v5 calls only `match_cars_hybrid` and `match_policy_chunks_hybrid`, with
+the service role. The original `match_cars` overload and the anon /
+authenticated grants on `match_policy_chunks` are then unused; remove them
+in a new migration so the public API key can no longer call them (the new
+`match_cars` overload and `match_policy_chunks` itself stay: the retrieval
+evaluation uses them as its "before" baseline):
 
 ```sql
 drop function if exists public.match_cars(

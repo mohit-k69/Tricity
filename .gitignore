@@ -10,3 +10,6 @@ coverage/
 # Local copies of production code (never committed: the repo is public)
 backups/
 supabase/.temp/
+
+# Retrieval eval: cached query embeddings
+tests/eval/.cache/

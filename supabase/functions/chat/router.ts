@@ -70,17 +70,34 @@ export interface PolicyRow {
   doc_name: string;
   section_header: string | null;
   content: string;
-  similarity: number;
+  /** Cosine similarity; null when the question could not be embedded. */
+  similarity: number | null;
+  /** Position in the full-text and vector lists that RRF fused (null: not in that list). */
+  keyword_rank?: number | null;
+  semantic_rank?: number | null;
 }
 
 /** What the router needs from the database (see db.ts for the Supabase version). */
 export interface RetrievalStore {
   /** Keyword / SQL mode: ILIKE + exact filters on `public.cars`, cheapest first. */
   keywordSearchCars(filters: CarFilters, limit: number): Promise<CarRow[]>;
-  /** `match_cars` RPC: filters first, then cosine similarity. */
-  matchCars(embedding: number[], filters: CarFilters, limit: number): Promise<CarRow[]>;
-  /** `match_policy_chunks` RPC. */
-  matchPolicyChunks(embedding: number[], limit: number): Promise<PolicyRow[]>;
+  /**
+   * `match_cars_hybrid` RPC: the filters first, then the cars that pass them
+   * ranked by Reciprocal Rank Fusion of full-text (any word of `query`) and
+   * cosine similarity.
+   */
+  matchCars(
+    query: string,
+    embedding: number[],
+    filters: CarFilters,
+    limit: number,
+  ): Promise<CarRow[]>;
+  /**
+   * `match_policy_chunks_hybrid` RPC: RRF of full-text (sections containing
+   * every word of `query`) and cosine similarity; full-text only when
+   * `embedding` is null.
+   */
+  matchPolicyChunks(query: string, embedding: number[] | null, limit: number): Promise<PolicyRow[]>;
 }
 
 export type Embed = (text: string) => Promise<number[]>;
@@ -97,7 +114,10 @@ export interface CarSearchResult {
 }
 
 export interface PolicySearchResult {
-  mode: 'semantic';
+  /** hybrid: full-text + vector (RRF); keyword: full-text only, because embedding failed. */
+  mode: 'hybrid' | 'keyword';
+  /** Set when the question could not be embedded and full-text search answered alone. */
+  fallback?: 'embedding_failed';
   query: string;
   sections: PolicyRow[];
 }
@@ -267,8 +287,9 @@ function checkEmbedding(embedding: number[]): number[] {
 
 /**
  * `search_cars`. Keyword mode never calls the embedding API. Semantic / Hybrid
- * mode embeds `semantic_query` and lets `match_cars` apply the filters before
- * ranking by cosine similarity. If embedding fails, keyword mode answers.
+ * mode embeds `semantic_query` and lets `match_cars_hybrid` apply the filters
+ * before ranking the cars that pass them (full-text + cosine similarity,
+ * fused with RRF). If embedding fails, keyword mode answers.
  */
 export async function searchCars(
   rawArgs: unknown,
@@ -295,20 +316,36 @@ export async function searchCars(
       cars,
     };
   }
-  const cars = await deps.store.matchCars(embedding, args.filters, CAR_RESULT_LIMIT);
+  const cars = await deps.store.matchCars(
+    args.semantic_query!,
+    embedding,
+    args.filters,
+    CAR_RESULT_LIMIT,
+  );
   return {mode, semantic_query: args.semantic_query, filters: args.filters, cars};
 }
 
-/** `search_policies`: embed the question, top 4 sections by cosine similarity. */
+/**
+ * `search_policies`: the top 4 sections by hybrid search (full-text + cosine
+ * similarity, fused with RRF). If the question can't be embedded, full-text
+ * search answers alone.
+ */
 export async function searchPolicies(
   rawArgs: unknown,
   deps: {store: RetrievalStore; embed: Embed},
 ): Promise<PolicySearchResult> {
   const query = normalizePolicyQuery(rawArgs);
-  if (!query) return {mode: 'semantic', query: '', sections: []};
-  const embedding = checkEmbedding(await deps.embed(query));
-  const sections = await deps.store.matchPolicyChunks(embedding, POLICY_RESULT_LIMIT);
-  return {mode: 'semantic', query, sections};
+  if (!query) return {mode: 'hybrid', query: '', sections: []};
+  let embedding: number[] | null = null;
+  try {
+    embedding = checkEmbedding(await deps.embed(query));
+  } catch {
+    embedding = null;
+  }
+  const sections = await deps.store.matchPolicyChunks(query, embedding, POLICY_RESULT_LIMIT);
+  return embedding
+    ? {mode: 'hybrid', query, sections}
+    : {mode: 'keyword', fallback: 'embedding_failed', query, sections};
 }
 
 // ---------------------------------------------------------------------------
@@ -371,13 +408,16 @@ export function carResultForModel(result: CarSearchResult): Json {
 export function policyResultForModel(result: PolicySearchResult): Json {
   return {
     mode: result.mode,
+    ...(result.fallback
+      ? {note: 'Semantic search was unavailable; these sections matched the words of the question.'}
+      : {}),
     query: result.query,
     result_count: result.sections.length,
     sections: result.sections.map((section) => ({
       doc_name: section.doc_name,
       section_header: section.section_header,
       content: section.content,
-      similarity: round(section.similarity),
+      ...(typeof section.similarity === 'number' ? {similarity: round(section.similarity)} : {}),
     })),
   };
 }
