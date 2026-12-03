@@ -1,21 +1,29 @@
--- Vector search RPCs for the `chat` Edge Function (Rizz's query router).
+-- Vector search for the `chat` Edge Function (Rizz's query router).
 --
---   match_cars(query_embedding, match_count, filter_*)  -> Semantic / Hybrid car search
---   match_policy_chunks(query_embedding, match_count)   -> policy section search
+-- Additive only: nothing is dropped or replaced, so the chat function
+-- that is live while this runs keeps working.
 --
--- Both rank by cosine similarity, 1 - (embedding <=> query_embedding), against
--- the existing vector(1536) columns (OpenRouter openai/text-embedding-3-small).
--- Keyword / SQL mode does not use an RPC: the function queries public.cars.
+-- * public.match_cars gains a second overload (below) with the router's
+--   filters: make, model, city, fuel_type, transmission, body_type, color
+--   (ILIKE '%value%'), seating_capacity (exact), max_price_inr (ceiling),
+--   stock_status (exact). It is told apart from the original
+--   match_cars(vector, filter_city, filter_fuel, ...) by its argument names
+--   and types, both through PostgREST and in SQL with named arguments.
+-- * public.match_policy_chunks(query_embedding, match_count) already exists
+--   with the shape the function needs (doc_name, section_header, chunk_text,
+--   similarity) and is not touched.
 --
--- Safe to re-run. Run: Supabase Dashboard -> SQL Editor -> paste -> Run
--- (or `supabase db push`), then deploy the function straight after: any
--- older match_cars / match_policy_chunks overloads are replaced.
+-- Both rank by cosine similarity, 1 - (embedding <=> query_embedding),
+-- against the vector(1536) columns (openai/text-embedding-3-small).
+-- Keyword / SQL mode needs no RPC: the function queries public.cars.
+--
+-- Safe to re-run.
 
 set search_path = public, extensions;
 
 create extension if not exists vector with schema extensions;
 
--- 1. Check the embedding columns are what the function sends.
+-- 1. Stop if the embedding columns are not what the function sends.
 do $$
 declare
   target record;
@@ -39,25 +47,8 @@ begin
 end
 $$;
 
--- 2. Replace any earlier versions (whatever their arguments were).
-do $$
-declare
-  fn regprocedure;
-begin
-  for fn in
-    select p.oid::regprocedure
-      from pg_proc p
-      join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'public'
-       and p.proname in ('match_cars', 'match_policy_chunks', 'ilike_contains_pattern')
-  loop
-    execute format('drop function %s', fn);
-  end loop;
-end
-$$;
-
--- `%needle%` for ILIKE, with %, _ and \ in the needle matched literally.
-create function public.ilike_contains_pattern(needle text)
+-- 2. `%needle%` for ILIKE, with %, _ and \ in the needle matched literally.
+create or replace function public.ilike_contains_pattern(needle text)
 returns text
 language sql
 immutable
@@ -67,12 +58,11 @@ as $$
   select '%' || replace(replace(replace(needle, '\', '\\'), '%', '\%'), '_', '\_') || '%';
 $$;
 
--- 3. Cars: every non-null filter is applied first, then the rest are ranked
---    by cosine similarity. Keyword filters use ILIKE '%value%', the others are
---    exact (seats, stock status) or a ceiling (price).
-create function public.match_cars(
+-- 3. Cars: every non-null filter is applied first, then the remaining cars
+--    are ranked by cosine similarity.
+create or replace function public.match_cars(
   query_embedding vector(1536),
-  match_count integer default 5,
+  match_count integer,
   filter_make text default null,
   filter_model text default null,
   filter_city text default null,
@@ -81,7 +71,8 @@ create function public.match_cars(
   filter_body_type text default null,
   filter_seating_capacity integer default null,
   filter_max_price_inr numeric default null,
-  filter_stock_status text default null
+  filter_stock_status text default null,
+  filter_color text default null
 )
 returns table (
   id text,
@@ -141,6 +132,7 @@ as $$
          or c.transmission::text ilike public.ilike_contains_pattern(filter_transmission))
     and (filter_body_type is null
          or c.body_type::text ilike public.ilike_contains_pattern(filter_body_type))
+    and (filter_color is null or c.color::text ilike public.ilike_contains_pattern(filter_color))
     and (filter_seating_capacity is null or c.seating_capacity = filter_seating_capacity)
     and (filter_max_price_inr is null or c.price_inr <= filter_max_price_inr)
     and (filter_stock_status is null or c.stock_status::text = lower(filter_stock_status))
@@ -148,57 +140,14 @@ as $$
   limit least(greatest(coalesce(match_count, 5), 1), 20);
 $$;
 
--- 4. Policies: top sections by cosine similarity, with doc_name and
---    section_header for citations. The text column is read by name
---    (content, chunk_text or text) so this fits the existing table.
-create function public.match_policy_chunks(
-  query_embedding vector(1536),
-  match_count integer default 4
-)
-returns table (
-  id text,
-  doc_name text,
-  section_header text,
-  content text,
-  similarity double precision
-)
-language sql
-stable
-set search_path = public, extensions
-as $$
-  select
-    top.row_json ->> 'id',
-    top.row_json ->> 'doc_name',
-    top.row_json ->> 'section_header',
-    coalesce(
-      top.row_json ->> 'content',
-      top.row_json ->> 'chunk_text',
-      top.row_json ->> 'text',
-      ''
-    ),
-    top.similarity
-  from (
-    select
-      to_jsonb(p) - 'embedding' as row_json,
-      (1 - (p.embedding <=> query_embedding))::double precision as similarity,
-      p.embedding <=> query_embedding as distance
-    from public.policy_chunks p
-    where p.embedding is not null
-    order by p.embedding <=> query_embedding
-    limit least(greatest(coalesce(match_count, 4), 1), 10)
-  ) top
-  order by top.distance;
-$$;
-
--- 5. Only the Edge Function (service role) may call these.
+-- 4. Only the Edge Function (service role) may call the new functions.
+--    The original match_cars and match_policy_chunks keep their grants.
 revoke all on function public.ilike_contains_pattern(text) from public, anon, authenticated;
 revoke all on function public.match_cars(
-  vector, integer, text, text, text, text, text, text, integer, numeric, text
+  vector, integer, text, text, text, text, text, text, integer, numeric, text, text
 ) from public, anon, authenticated;
-revoke all on function public.match_policy_chunks(vector, integer) from public, anon, authenticated;
 
 grant execute on function public.ilike_contains_pattern(text) to service_role;
 grant execute on function public.match_cars(
-  vector, integer, text, text, text, text, text, text, integer, numeric, text
+  vector, integer, text, text, text, text, text, text, integer, numeric, text, text
 ) to service_role;
-grant execute on function public.match_policy_chunks(vector, integer) to service_role;

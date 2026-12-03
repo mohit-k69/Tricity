@@ -7,6 +7,7 @@ import {
   type PolicyRow,
   type RetrievalStore,
 } from './router.ts';
+import type {RateLimitHit, RateLimitRule} from './rateLimit.ts';
 
 type Result = {data: unknown; error: {message: string} | null};
 
@@ -44,6 +45,7 @@ export function matchCarsArgs(embedding: number[], filters: CarFilters, limit: n
     filter_seating_capacity: filters.seating_capacity ?? null,
     filter_max_price_inr: filters.max_price_inr ?? null,
     filter_stock_status: filters.stock_status ?? null,
+    filter_color: filters.color ?? null,
   };
 }
 
@@ -77,7 +79,20 @@ export function createSupabaseStore(client: SupabaseLike): RetrievalStore {
         query_embedding: embedding,
         match_count: limit,
       });
-      return rows<PolicyRow>(result, 'match_policy_chunks');
+      // Production's match_policy_chunks returns the text as `chunk_text`.
+      return rows<PolicyRow & {chunk_text?: string | null}>(result, 'match_policy_chunks').map(
+        ({chunk_text, ...row}) => ({...row, content: row.content ?? chunk_text ?? ''}),
+      );
+    },
+  };
+}
+
+/** Counts one chat turn against each rule (`chat_rate_limit_hit` RPC, service role only). */
+export function createRateLimitStore(client: SupabaseLike) {
+  return {
+    async hit(rules: readonly RateLimitRule[]): Promise<RateLimitHit[]> {
+      const result = await client.rpc('chat_rate_limit_hit', {rules});
+      return rows<RateLimitHit>(result, 'chat_rate_limit_hit');
     },
   };
 }

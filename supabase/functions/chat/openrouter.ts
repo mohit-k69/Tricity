@@ -4,6 +4,8 @@ export const OPENROUTER_URL = 'https://openrouter.ai/api/v1';
 export const DEFAULT_CHAT_MODEL = 'openai/gpt-5.6-luna';
 export const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small';
 const REQUEST_TIMEOUT_MS = 25_000;
+/** Caps the cost of a single completion (replies are short JSON). */
+export const MAX_COMPLETION_TOKENS = 2000;
 
 export interface ToolCall {
   id: string;
@@ -68,6 +70,7 @@ export function createOpenRouter({
     const body = await post('/chat/completions', {
       model: chatModel,
       messages,
+      max_tokens: MAX_COMPLETION_TOKENS,
       ...(tools?.length ? {tools, tool_choice: 'auto', parallel_tool_calls: true} : {}),
       response_format: {type: 'json_object'},
     });

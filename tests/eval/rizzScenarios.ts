@@ -117,14 +117,14 @@ const INVENTORY: CarRow[] = [
   row('CAR-ERTIGA', 'Maruti', 'Ertiga', 990000, {
     variant: 'VXi CNG',
     fuel_type: 'CNG',
-    body_type: 'MUV',
+    body_type: 'MPV',
     seating_capacity: 7,
     mileage_kmpl: 26.1,
     summary_description: '7-seat CNG MPV, very economical, practical for large families.',
   }),
   row('CAR-CARENS', 'Kia', 'Carens', 1150000, {
     variant: 'Prestige',
-    body_type: 'MUV',
+    body_type: 'MPV',
     seating_capacity: 7,
     mileage_kmpl: 16,
     city: 'Mohali',

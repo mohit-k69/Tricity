@@ -7,6 +7,7 @@
  */
 import type {Complete, LlmMessage, ToolCall} from './openrouter.ts';
 import {SYSTEM_PROMPT} from './prompt.ts';
+import {RateLimitError, type RateLimitVerdict} from './rateLimit.ts';
 import {
   carResultForModel,
   policyResultForModel,
@@ -33,6 +34,11 @@ export interface ChatDeps {
   complete: Complete;
   embed: Embed;
   store: RetrievalStore;
+  /**
+   * Counts this turn against the caller's limits; runs after the request is
+   * validated and before any OpenRouter call. Throws RateLimitError when over.
+   */
+  checkRateLimit?: () => Promise<RateLimitVerdict>;
   /** Server-side log of each retrieval (never sent to the model). */
   log?: (event: Record<string, unknown>) => void;
 }
@@ -174,6 +180,8 @@ const FALLBACK_REPLY =
 
 export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatResponse> {
   const {message, history} = readChatRequest(body);
+  const verdict = await deps.checkRateLimit?.();
+  if (verdict && !verdict.allowed) throw new RateLimitError(verdict.retryAfterSeconds);
   const messages: LlmMessage[] = [
     {role: 'system', content: SYSTEM_PROMPT},
     ...history,

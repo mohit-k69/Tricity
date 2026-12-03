@@ -2,6 +2,20 @@
 
 _Last updated: 3 Dec 2026, end of the frontend phase._
 
+## Update: chat v5 release prep (not deployed yet)
+
+- `supabase/config.toml` pins `[functions.chat] verify_jwt = false` (guests
+  use the publishable key), so every deploy keeps the same setting.
+- The function protects itself instead: 64 KB body limit, signed-in callers
+  verified with Supabase Auth, per-caller limits (8/min, 60/h, 200/day;
+  guests keyed by a hashed IP) and a global 3000/day cap, all checked before
+  any OpenRouter call; completions capped at 2000 tokens; generic errors.
+- Rizz only reads inventory and policies. Test drives are booked through the
+  app's booking sheet (row-level security), not in chat.
+- Migrations are additive: a new `match_cars` overload and
+  `chat_rate_limits`. The live function keeps working while they apply.
+- Procedure, pre-flight checks and rollback: `docs/RELEASE_CHAT.md`.
+
 ## Update: live inventory and test-drive bookings
 
 - **Explore runs on live `public.cars`** (React Query; `staleTime` 30s,

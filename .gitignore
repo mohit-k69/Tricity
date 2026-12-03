@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local copies of production code (never committed: the repo is public)
+backups/
+supabase/.temp/

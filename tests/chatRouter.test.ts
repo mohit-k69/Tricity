@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {
+  createRateLimitStore,
   createSupabaseStore,
   matchCarsArgs,
   type QueryBuilder,
@@ -20,6 +21,17 @@ import type {
 } from '../supabase/functions/chat/openrouter.ts';
 import {createOpenRouter} from '../supabase/functions/chat/openrouter.ts';
 import {SYSTEM_PROMPT} from '../supabase/functions/chat/prompt.ts';
+import {
+  bearerToken,
+  clientIp,
+  DEFAULT_RATE_LIMITS,
+  hashIp,
+  limitsFromEnv,
+  looksLikeUserJwt,
+  RateLimitError,
+  rateLimitRules,
+  verdictFrom,
+} from '../supabase/functions/chat/rateLimit.ts';
 import {
   carResultForModel,
   chooseCarSearchMode,
@@ -105,6 +117,7 @@ test('router exposes search_cars (semantic_query + filters) and search_policies 
     new Set([
       'body_type',
       'city',
+      'color',
       'fuel_type',
       'make',
       'max_price_inr',
@@ -255,7 +268,8 @@ test('keyword SQL: ILIKE on text filters, exact seats/status, price ceiling, che
   const rows = await createSupabaseStore(client).keywordSearchCars(
     {
       make: 'Maruti',
-      body_type: 'MUV',
+      body_type: 'MPV',
+      color: 'Grey',
       seating_capacity: 7,
       max_price_inr: 1_000_000,
       stock_status: 'available',
@@ -266,7 +280,8 @@ test('keyword SQL: ILIKE on text filters, exact seats/status, price ceiling, che
   assert.deepEqual(steps, [
     ['from', 'cars', false],
     ['ilike', 'make', '%Maruti%'],
-    ['ilike', 'body_type', '%MUV%'],
+    ['ilike', 'body_type', '%MPV%'],
+    ['ilike', 'color', '%Grey%'],
     ['eq', 'seating_capacity', 7],
     ['lte', 'price_inr', 1_000_000],
     ['eq', 'stock_status', 'available'],
@@ -342,6 +357,7 @@ test('OpenRouter: chat model with tools, embedding model for vectors', async () 
   const embedding = await client.embed('quiet cabin');
   assert.equal(requests[0].body.model, 'openai/gpt-5.6-luna');
   assert.equal(requests[0].body.tool_choice, 'auto');
+  assert.equal(requests[0].body.max_tokens, 2000);
   assert.equal(completion.toolCalls[0].function.name, 'search_cars');
   assert.equal(requests[1].body.model, 'openai/text-embedding-3-small');
   assert.equal(embedding.length, 1536);
@@ -572,6 +588,141 @@ test('prompt: adaptive advice, no forced question, no budget stretching', () => 
   ]) {
     assert.ok(!SYSTEM_PROMPT.includes(upsell), upsell);
   }
+});
+
+// --- Production compatibility and abuse protection ------------------------
+
+test("policy rows: production's chunk_text column is read as content", async () => {
+  const client = {
+    rpc: async () => ({
+      data: [
+        {
+          id: 'P1',
+          doc_name: 'Warranty Policy',
+          section_header: 'Coverage',
+          chunk_text: '6 months',
+          similarity: 0.9,
+        },
+      ],
+      error: null,
+    }),
+  } as unknown as SupabaseLike;
+  const [row] = await createSupabaseStore(client).matchPolicyChunks(vector(), 4);
+  assert.deepEqual(row, {
+    id: 'P1',
+    doc_name: 'Warranty Policy',
+    section_header: 'Coverage',
+    content: '6 months',
+    similarity: 0.9,
+  });
+});
+
+test('match_cars args are the new overload only (never the old filter_fuel / filter_seats names)', () => {
+  const keys = Object.keys(matchCarsArgs(vector(), {color: 'Blue'}, 5));
+  assert.ok(keys.includes('filter_color') && keys.includes('filter_fuel_type'));
+  for (const old of ['filter_fuel', 'filter_seats', 'filter_max_price', 'filter_status']) {
+    assert.ok(!keys.includes(old), old);
+  }
+});
+
+test('rate limits: caller rules first, global cap last; limits configurable by secret', () => {
+  const rules = rateLimitRules('ip:abc', DEFAULT_RATE_LIMITS);
+  assert.deepEqual(
+    rules.map((rule) => [rule.key, rule.window_seconds, rule.max_hits]),
+    [
+      ['chat:ip:abc:minute', 60, 8],
+      ['chat:ip:abc:hour', 3600, 60],
+      ['chat:ip:abc:day', 86_400, 200],
+      ['chat:global:day', 86_400, 3000],
+    ],
+  );
+  const env: Record<string, string> = {
+    CHAT_LIMIT_PER_MINUTE: '3',
+    CHAT_LIMIT_GLOBAL_PER_DAY: 'lots',
+    CHAT_LIMIT_PER_DAY: '-1',
+  };
+  assert.deepEqual(
+    limitsFromEnv((name) => env[name]),
+    {...DEFAULT_RATE_LIMITS, perMinute: 3},
+  );
+});
+
+test('rate limits: verdict from counts, with a retry time', () => {
+  assert.deepEqual(verdictFrom([{key: 'a', hits: 8, max_hits: 8, retry_after_seconds: 20}]), {
+    allowed: true,
+  });
+  assert.deepEqual(
+    verdictFrom([
+      {key: 'a', hits: 2, max_hits: 8, retry_after_seconds: 20},
+      {key: 'b', hits: 61, max_hits: 60, retry_after_seconds: 0.2},
+    ]),
+    {allowed: false, retryAfterSeconds: 1},
+  );
+});
+
+const headers = (values: Record<string, string>) => ({
+  get: (name: string) => values[name] ?? null,
+});
+
+test('rate limits: callers are a verified user or a hashed IP, never a raw IP', async () => {
+  assert.equal(bearerToken('Bearer abc.def.ghi'), 'abc.def.ghi');
+  assert.equal(bearerToken('Basic x'), null);
+  assert.ok(looksLikeUserJwt('eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl'));
+  assert.ok(!looksLikeUserJwt('sb_publishable_abc123'));
+  assert.ok(!looksLikeUserJwt(null));
+
+  assert.equal(
+    clientIp(headers({'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '9.9.9.9'})),
+    '1.2.3.4',
+  );
+  assert.equal(clientIp(headers({'x-forwarded-for': '5.6.7.8, 10.0.0.1'})), '5.6.7.8');
+  assert.equal(clientIp(headers({})), 'unknown');
+
+  const hashed = await hashIp('1.2.3.4', 'server-secret');
+  assert.match(hashed, /^[0-9a-f]{32}$/);
+  assert.ok(!hashed.includes('1.2.3.4'));
+  assert.equal(hashed, await hashIp('1.2.3.4', 'server-secret'));
+  assert.notEqual(hashed, await hashIp('1.2.3.4', 'other-secret'));
+});
+
+test('rate limit store sends the rules to chat_rate_limit_hit', async () => {
+  const calls: [string, Record<string, unknown>][] = [];
+  const client = {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      calls.push([fn, args]);
+      return {data: [{key: 'k', hits: 1, max_hits: 8, retry_after_seconds: 30}], error: null};
+    },
+  } as unknown as SupabaseLike;
+  const rules = rateLimitRules('user:u1', DEFAULT_RATE_LIMITS);
+  const hits = await createRateLimitStore(client).hit(rules);
+  assert.deepEqual(calls, [['chat_rate_limit_hit', {rules}]]);
+  assert.equal(hits[0].hits, 1);
+});
+
+test('a rate-limited turn never reaches OpenRouter; invalid requests are not counted', async () => {
+  const model = scriptedModel([{content: '{"lead_text": "Hi"}', toolCalls: []}]);
+  let checks = 0;
+  const blocked = async () => {
+    checks += 1;
+    return {allowed: false as const, retryAfterSeconds: 42};
+  };
+  await assert.rejects(
+    answerChat({message: 'hello'}, {...fakes(), complete: model.complete, checkRateLimit: blocked}),
+    (error: unknown) => error instanceof RateLimitError && error.retryAfterSeconds === 42,
+  );
+  assert.equal(model.requests.length, 0);
+
+  await assert.rejects(
+    answerChat({message: ''}, {...fakes(), complete: model.complete, checkRateLimit: blocked}),
+    BadRequestError,
+  );
+  assert.equal(checks, 1);
+
+  const allowed = await answerChat(
+    {message: 'hello'},
+    {...fakes(), complete: model.complete, checkRateLimit: async () => ({allowed: true})},
+  );
+  assert.equal(allowed.reply, 'Hi');
 });
 
 // --- Prompt document stays in sync -----------------------------------------

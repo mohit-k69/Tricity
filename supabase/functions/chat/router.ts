@@ -26,6 +26,7 @@ export const KEYWORD_FILTERS = [
   'fuel_type',
   'transmission',
   'body_type',
+  'color',
 ] as const;
 type KeywordFilter = (typeof KEYWORD_FILTERS)[number];
 
@@ -126,7 +127,12 @@ export const ROUTER_TOOLS = [
           city: nullableString('One of "Chandigarh", "Mohali", "Panchkula".'),
           fuel_type: nullableString('One of "Petrol", "Diesel", "CNG", "EV", "Hybrid".'),
           transmission: nullableString('"Manual" or "Automatic".'),
-          body_type: nullableString('e.g. "SUV", "Sedan", "Hatchback", "MUV".'),
+          body_type: nullableString(
+            'One of "Hatchback", "Sedan", "Compact SUV", "SUV", "MPV". "SUV" also matches compact SUVs.',
+          ),
+          color: nullableString(
+            'A plain colour word, e.g. "White", "Grey", "Blue", "Red". Colours are stored as manufacturer names such as "Pearl White" or "Starry Night", so a plain word may miss some shades: check the color of other results before saying a colour is unavailable.',
+          ),
           seating_capacity: {
             type: ['integer', 'null'],
             description: 'Exact number of seats, e.g. 7.',

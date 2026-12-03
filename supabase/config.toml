@@ -1,0 +1,17 @@
+# Supabase CLI configuration for Tricity AutoHub.
+#
+# Only settings this repository relies on are pinned here. Everything else
+# keeps the hosted project's values.
+#
+# Do NOT run `supabase config push` with this file: it would replace the
+# hosted project's auth, API and storage settings with CLI defaults.
+# Run `supabase config diff` first if that ever becomes necessary.
+
+project_id = "tricitycars"
+
+# Rizz AI chat. Guests call it with the sb_publishable_ key, which is not a
+# JWT, so gateway JWT verification must stay off. The function verifies
+# signed-in users itself and rate-limits every caller (see
+# supabase/functions/chat/index.ts and the chat_rate_limits migration).
+[functions.chat]
+verify_jwt = false
