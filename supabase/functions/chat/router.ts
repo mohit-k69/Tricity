@@ -133,13 +133,14 @@ export const ROUTER_TOOLS = [
           },
           max_price_inr: {
             type: ['integer', 'null'],
-            description: 'Highest price in rupees (not lakh): ₹20 lakh is 2000000.',
+            description:
+              "The customer's stated budget in rupees (not lakh): ₹20 lakh is 2000000. Never higher than the customer said.",
           },
           stock_status: {
             type: ['string', 'null'],
             enum: [...STOCK_STATUSES, null],
             description:
-              'Only set when the buyer asks about a specific status, or "available" when they want to test drive.',
+              'Only set when the customer asks to see cars of a specific status. Leave null when checking whether a particular car can be test-driven, so a reserved or sold car still shows up with its status.',
           },
         },
       },
@@ -338,7 +339,7 @@ export function carResultForModel(result: CarSearchResult): Json {
     ...(result.cars.length === 0
       ? {
           no_match:
-            'No car matched every filter. Acknowledge exactly what is missing, then search again with fewer or looser filters to find the closest real options.',
+            'No car matched every filter. Tell the customer plainly what is missing. You may search again without a non-essential filter such as colour or city, but never raise max_price_inr unless the customer has given a new maximum budget.',
         }
       : {}),
     cars: result.cars.map((car) => ({

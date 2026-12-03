@@ -8,6 +8,7 @@ import {
   MAX_HISTORY_TURNS,
   parseChatResponse,
   recentHistory,
+  shownCarsNote,
   toHistory,
   type ChatServiceOptions,
 } from '../src/services/chatService.ts';
@@ -72,15 +73,15 @@ test('headers: always apikey + JSON; Bearer is the user token, else the publisha
 });
 
 test('history: only the last turns, failed replies left out', () => {
-  const turns: ChatTurn[] = Array.from({length: 12}, (_, i) => ({
+  const turns: ChatTurn[] = Array.from({length: 20}, (_, i) => ({
     role: i % 2 ? 'assistant' : 'user',
     content: `turn ${i}`,
   }));
   const recent = recentHistory(turns);
-  assert.equal(MAX_HISTORY_TURNS, 8);
-  assert.equal(recent.length, 8);
+  assert.equal(MAX_HISTORY_TURNS, 16);
+  assert.equal(recent.length, 16);
   assert.equal(recent[0].content, 'turn 4');
-  assert.equal(recent.at(-1)!.content, 'turn 11');
+  assert.equal(recent.at(-1)!.content, 'turn 19');
 
   const messages: ChatMessage[] = [
     {id: '1', role: 'user', text: 'SUVs?'},
@@ -93,6 +94,29 @@ test('history: only the last turns, failed replies left out', () => {
     {role: 'assistant', content: 'Here are SUVs'},
     {role: 'user', content: 'EVs?'},
   ]);
+});
+
+test('history: assistant turns note which cars were shown, so Rizz can refer back to them', () => {
+  const shown: ChatMessage = {
+    id: '2',
+    role: 'assistant',
+    text: 'Two good fits:',
+    cars: [
+      liveCar('A'),
+      liveCar('B', {model: 'Venue', city: 'Panchkula', stock_status: 'reserved'}),
+    ],
+    citations: [],
+  };
+  const [turn] = toHistory([shown]);
+  assert.equal(
+    turn.content,
+    'Two good fits:\n\n[Cars shown: 2023 Hyundai Creta SX (Mohali, available, id A); 2023 Hyundai Venue SX (Panchkula, reserved, id B)]',
+  );
+  // The note survives the per-turn size limit even after a very long reply.
+  const [long] = recentHistory(toHistory([{...shown, text: 'x'.repeat(5000)}]));
+  assert.ok(long.content.length <= 2000);
+  assert.match(long.content, /\[Cars shown: .*id B\)\]$/);
+  assert.equal(shownCarsNote([]), '');
 });
 
 test('body: the question plus recent history', () => {

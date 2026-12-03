@@ -212,7 +212,7 @@ test('policy search embeds the query and returns the top 4 sections', async () =
   assert.equal(result.sections.length, 4);
 });
 
-test('the model sees lakh prices, km/kg for CNG, and a nudge to relax filters on no match', () => {
+test('the model sees lakh prices, km/kg for CNG, and a no-match note that never raises the budget', () => {
   const seen = carResultForModel({
     mode: 'keyword',
     filters: {fuel_type: 'CNG'},
@@ -226,7 +226,7 @@ test('the model sees lakh prices, km/kg for CNG, and a nudge to relax filters on
     filters: {color: 'Black'} as CarFilters,
     cars: [],
   });
-  assert.match(String(empty.no_match), /search again/);
+  assert.match(String(empty.no_match), /never raise max_price_inr/);
 });
 
 // --- Supabase layer ---------------------------------------------------------
@@ -481,6 +481,97 @@ test('greetings answer without tools; plain text and bad requests are handled', 
   assert.deepEqual(parseModelAnswer('```json\n{"lead_text":"Hi","cars":[{"id":7}]}\n```').carIds, [
     '7',
   ]);
+});
+
+test('cards are only what the model chose: retrieved cars are never shown as a fallback', async () => {
+  const answers = [
+    '{"lead_text": "Mostly city driving, or regular highway trips?", "cars": [], "follow_up": ""}',
+    '{"lead_text": "Yes, we have automatic SUVs in Mohali.", "follow_up": ""}',
+    'Yes, we have a few automatics.',
+    '{"lead_text": "Here it is:", "cars": ["FROM-AN-EARLIER-TURN", "A"], "follow_up": ""}',
+  ];
+  const expected = [[], [], [], ['A']];
+  for (const [index, answer] of answers.entries()) {
+    const deps = fakes({cars: [car('A'), car('B'), car('C')]});
+    const model = scriptedModel([
+      {content: null, toolCalls: [toolCall('c1', 'search_cars', {body_type: 'SUV'})]},
+      {content: answer, toolCalls: []},
+    ]);
+    const response = await answerChat(
+      {message: 'SUV under 15 lakh'},
+      {...deps, complete: model.complete},
+    );
+    assert.deepEqual(
+      response.cars.map((row) => row.id),
+      expected[index],
+      answer,
+    );
+    assert.equal(response.router[0].result_count, 3);
+  }
+});
+
+test('at most 4 cards, and a reply without cars has no empty follow-up paragraph', async () => {
+  const deps = fakes({cars: ['A', 'B', 'C', 'D', 'E'].map((id) => car(id))});
+  const model = scriptedModel([
+    {content: null, toolCalls: [toolCall('c1', 'search_cars', {})]},
+    {content: '{"lead_text": "Good fits:", "cars": ["A", "B", "C", "D", "E"]}', toolCalls: []},
+  ]);
+  const shown = await answerChat({message: 'show me'}, {...deps, complete: model.complete});
+  assert.equal(shown.cars.length, 4);
+
+  const plain = scriptedModel([
+    {
+      content:
+        '{"lead_text": "I\'m Rizz, Tricity AutoHub\'s AI advisor.", "cars": [], "follow_up": ""}',
+      toolCalls: [],
+    },
+  ]);
+  const answer = await answerChat(
+    {message: 'Who are you?'},
+    {...fakes(), complete: plain.complete},
+  );
+  assert.equal(answer.reply, "I'm Rizz, Tricity AutoHub's AI advisor.");
+  assert.deepEqual(answer.cars, []);
+});
+
+test('history: up to 16 earlier messages reach the model, including the cars-shown notes', async () => {
+  const model = scriptedModel([{content: '{"lead_text": "Noted."}', toolCalls: []}]);
+  const history = Array.from({length: 20}, (_, i) => ({
+    role: i % 2 ? 'assistant' : 'user',
+    content:
+      i === 19
+        ? 'Two picks:\n\n[Cars shown: 2022 Hyundai Creta SX (Mohali, available, id A)]'
+        : `turn ${i}`,
+  }));
+  await answerChat({message: 'I like the Creta', history}, {...fakes(), complete: model.complete});
+  const sent = model.requests[0].messages;
+  assert.equal(sent.length, 1 + 16 + 1);
+  assert.equal(sent[1].content, 'turn 4');
+  assert.match(String(sent[16].content), /\[Cars shown: .*id A\)\]/);
+});
+
+test('prompt: adaptive advice, no forced question, no budget stretching', () => {
+  for (const rule of [
+    'There is no fixed script and no sequence of stages',
+    'A follow-up question is optional',
+    'Ask at most one question per reply',
+    'Never ask for something they have already told you',
+    'Never recommend a car just because it is in stock',
+    'Never suggest increasing the budget just because more expensive cars are available',
+    'ask for their new maximum before you search again',
+    "Don't push a test drive",
+    'Keep "cars" as []',
+    'tap "Book Test Drive"',
+  ]) {
+    assert.ok(SYSTEM_PROMPT.includes(rule), rule);
+  }
+  for (const upsell of [
+    'raise the budget by',
+    'slightly above ₹20 lakh?',
+    'Acknowledge, Pivot, Ask',
+  ]) {
+    assert.ok(!SYSTEM_PROMPT.includes(upsell), upsell);
+  }
 });
 
 // --- Prompt document stays in sync -----------------------------------------

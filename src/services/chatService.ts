@@ -1,4 +1,5 @@
 import {CAR_CITIES, type Car, type CarCity, type FuelType, type StockStatus} from '../types/car.ts';
+import {carFullName} from '../utils/carFormat.ts';
 import {
   ChatError,
   type ChatCitation,
@@ -9,7 +10,7 @@ import {
 } from '../types/chat.ts';
 
 /** How many earlier messages go with each question (the newest ones). */
-export const MAX_HISTORY_TURNS = 8;
+export const MAX_HISTORY_TURNS = 16;
 /** Long answers are trimmed in the history to keep requests small. */
 const MAX_TURN_CHARS = 2000;
 /** Retrieval plus generation can take a while; give up after this. */
@@ -44,11 +45,33 @@ const firstArray = (source: Json, keys: readonly string[]): unknown[] => {
   return [];
 };
 
+/**
+ * "[Cars shown: 2022 Hyundai Creta SX (Mohali, available, id A)]": tells Rizz
+ * which cards the customer already has on screen, so it can refer to them
+ * ("the Creta") without showing the same cards again.
+ */
+export function shownCarsNote(cars: readonly Car[]): string {
+  if (cars.length === 0) return '';
+  const list = cars
+    .map((car) => {
+      const details = [car.city, car.stock_status, `id ${car.id}`].filter(Boolean).join(', ');
+      return `${carFullName(car) || car.id} (${details})`;
+    })
+    .join('; ');
+  return `[Cars shown: ${list}]`;
+}
+
 /** Earlier messages as context for the Edge Function (failed replies left out). */
 export function toHistory(messages: readonly ChatMessage[]): ChatTurn[] {
-  return messages.flatMap((message): ChatTurn[] =>
-    message.role === 'error' ? [] : [{role: message.role, content: message.text}],
-  );
+  return messages.flatMap((message): ChatTurn[] => {
+    if (message.role === 'error') return [];
+    if (message.role === 'user') return [{role: 'user', content: message.text}];
+    const note = shownCarsNote(message.cars);
+    if (!note) return [{role: 'assistant', content: message.text}];
+    // Shortened first, so the note survives the per-turn size limit.
+    const text = message.text.trim().slice(0, Math.max(0, MAX_TURN_CHARS - note.length - 2));
+    return [{role: 'assistant', content: text ? `${text}\n\n${note}` : note}];
+  });
 }
 
 /** The last few messages, oldest first, as `{role, content}` turns. */

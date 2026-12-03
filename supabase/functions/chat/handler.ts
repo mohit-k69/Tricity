@@ -20,10 +20,11 @@ import {
 } from './router.ts';
 
 export const MAX_MESSAGE_CHARS = 2000;
-export const MAX_HISTORY_TURNS = 8;
+/** Earlier messages kept as context, so requirements from early in the chat are remembered. */
+export const MAX_HISTORY_TURNS = 16;
 /** Rounds of tool calls before the model must answer (lets it search, then relax and search again). */
 export const MAX_TOOL_ROUNDS = 3;
-const MAX_CARS_SHOWN = 6;
+const MAX_CARS_SHOWN = 4;
 const SNIPPET_CHARS = 240;
 
 export class BadRequestError extends Error {}
@@ -169,7 +170,7 @@ export function resolveCitations(
 }
 
 const FALLBACK_REPLY =
-  "Sorry, I couldn't put an answer together just now. Could you ask that again, maybe with your budget or preferred city?";
+  "Sorry, I couldn't put an answer together just now. Could you ask that again?";
 
 export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatResponse> {
   const {message, history} = readChatRequest(body);
@@ -234,6 +235,9 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
   }
 
   const answer = parseModelAnswer(content);
+  // Cards are only the cars the model chose, and only ones a search returned this
+  // turn. An empty (or missing) `cars` means no cards: retrieved cars are never
+  // shown as a fallback, because many turns search without recommending.
   const cars = [...new Set(answer.carIds)]
     .flatMap((id) => (carsSeen.has(id) ? [carsSeen.get(id)!] : []))
     .slice(0, MAX_CARS_SHOWN);

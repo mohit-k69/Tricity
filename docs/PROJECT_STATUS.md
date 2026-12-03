@@ -28,6 +28,20 @@ _Last updated: 3 Dec 2026, end of the frontend phase._
   indicator; inline "Try again" on network / function errors. The local
   rule-based responder and sample cars were removed.
 
+## Update: Rizz as a consultative advisor
+
+- Rewrote the system prompt (`supabase/functions/chat/prompt.ts`): no fixed
+  stages or compulsory follow-up question; one discovery question at a time,
+  only for what the customer hasn't said; cards only when asked for or when
+  enough is known; budget treated as a limit (asks for the new maximum when
+  the customer says it's flexible); focuses on a chosen car; test drives go
+  through the card's Book Test Drive button.
+- The app sends 16 messages of history (was 8), and assistant turns carry a
+  `[Cars shown: …]` note so Rizz knows which cards are on screen.
+- At most 4 cards per reply; never a fallback to "all retrieved cars".
+- Live scenario check: `npm run eval:rizz` (needs `OPENROUTER_API_KEY`;
+  `ONLY=<text>` runs matching scenarios, `REPEAT=n` repeats them).
+
 ## Update: chat Edge Function and query router in the repo
 
 - `supabase/functions/chat/` is the Rizz backend (Deno, OpenRouter). The
