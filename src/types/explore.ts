@@ -1,11 +1,15 @@
-export type LocationFilter = 'All' | 'Chandigarh' | 'Panchkula' | 'Mohali';
+import type {CarCity, CarCityFilter} from './car.ts';
 
-export const LOCATION_FILTERS: readonly LocationFilter[] = [
+/** The city pills on Explore, left to right. */
+export const LOCATION_FILTERS: readonly CarCityFilter[] = [
   'All',
   'Chandigarh',
   'Panchkula',
   'Mohali',
 ] as const;
+
+/** A screen pushed on top of Explore: a city's full list, or notifications. */
+export type ExploreDetail = {kind: 'city'; city: CarCity} | {kind: 'notifications'};
 
 export type BottomNavTab = 'explore' | 'rizz-ai';
 

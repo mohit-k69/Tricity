@@ -1,15 +1,14 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {fetchCarSummaries} from '../api/cars';
 import {createBooking, deleteBooking, fetchMyBookings, updateBooking} from '../api/bookings';
+import {queryKeys} from '../lib/queryKeys';
 import type {BookingUpdates, NewBooking} from '../types/booking';
 
-const bookingsKey = (userId: string | null) => ['my-bookings', userId] as const;
-
 /** The signed-in user's bookings plus the car each one is for. */
-export function useMyBookings(userId: string | null, enabled = true) {
+export function useMyBookings(userId: string | null) {
   return useQuery({
-    queryKey: bookingsKey(userId),
-    enabled: enabled && userId !== null,
+    queryKey: queryKeys.myBookings(userId),
+    enabled: userId !== null,
     queryFn: async () => {
       const bookings = await fetchMyBookings();
       const cars = await fetchCarSummaries(bookings.map((booking) => booking.car_id));
@@ -20,7 +19,7 @@ export function useMyBookings(userId: string | null, enabled = true) {
 
 export function useBookingMutations(userId: string | null) {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({queryKey: bookingsKey(userId)});
+  const refresh = () => queryClient.invalidateQueries({queryKey: queryKeys.myBookings(userId)});
 
   const create = useMutation({
     mutationFn: (booking: NewBooking) => createBooking(booking),

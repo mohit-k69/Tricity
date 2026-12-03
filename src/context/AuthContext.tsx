@@ -9,7 +9,7 @@ import {
 } from 'react';
 import {supabase} from '../lib/supabase';
 import {createAuthService, toAuthUser} from '../services/authService';
-import {AuthError, type AuthResult, type AuthUser} from '../types/auth';
+import type {AuthResult, AuthUser} from '../types/auth';
 
 export interface AuthState {
   user: AuthUser | null;
@@ -17,8 +17,6 @@ export interface AuthState {
   isReady: boolean;
   /** Signs in, or creates the account when the email is new. */
   signInOrSignUp: (email: string, password: string) => Promise<AuthResult>;
-  /** The login modal's own "Continue with Google" button (not enabled yet). */
-  continueWithGoogle: () => Promise<AuthResult>;
   updateName: (name: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
   /** Permanently deletes the account (and its bookings) from the backend. */
@@ -76,13 +74,6 @@ export function AuthProvider({children}: {children: ReactNode}) {
     return result;
   }, []);
 
-  const continueWithGoogle = useCallback(async (): Promise<AuthResult> => {
-    throw new AuthError(
-      'unavailable',
-      "Google sign-in isn't available yet. Please use your email.",
-    );
-  }, []);
-
   const updateName = useCallback(async (name: string) => {
     const updated = await service.updateName(name);
     setUser(updated);
@@ -113,7 +104,6 @@ export function AuthProvider({children}: {children: ReactNode}) {
       user,
       isReady,
       signInOrSignUp,
-      continueWithGoogle,
       updateName,
       signOut,
       deleteAccount,
@@ -126,7 +116,6 @@ export function AuthProvider({children}: {children: ReactNode}) {
       user,
       isReady,
       signInOrSignUp,
-      continueWithGoogle,
       updateName,
       signOut,
       deleteAccount,

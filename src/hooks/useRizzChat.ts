@@ -1,7 +1,9 @@
 import {useCallback, useRef, useState} from 'react';
 import {sendChatMessage} from '../api/chat';
 import {toHistory} from '../services/chatService';
-import {ChatError, type ChatMessage, type ChatReply, type ChatTurn} from '../types/chat';
+import type {ChatMessage, ChatReply, ChatTurn} from '../types/chat';
+import {userMessage} from '../types/errors';
+import {useLatestRef} from './useLatestRef';
 
 export type {ChatMessage};
 
@@ -18,8 +20,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isReplying, setIsReplying] = useState(false);
   // Read inside callbacks so a send never works from a stale conversation.
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
+  const messagesRef = useLatestRef(messages);
   const isReplyingRef = useRef(false);
 
   const ask = useCallback(
@@ -39,10 +40,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
           },
         ]);
       } catch (caught) {
-        const text =
-          caught instanceof ChatError
-            ? caught.message
-            : "Couldn't reach Rizz AI. Please try again.";
+        const text = userMessage(caught, "Couldn't reach Rizz AI. Please try again.");
         setMessages((current) => [
           ...current,
           {id: nextMessageId(), role: 'error', text, question},
@@ -64,7 +62,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
       setMessages([...earlier, {id: nextMessageId(), role: 'user', text}]);
       void ask(text, toHistory(earlier));
     },
-    [ask],
+    [ask, messagesRef],
   );
 
   /** Asks the failed question again, without repeating the user's bubble. */
@@ -82,7 +80,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
       const lastQuestion = remaining.map((message) => message.role).lastIndexOf('user');
       void ask(failed.question, toHistory(remaining.slice(0, Math.max(0, lastQuestion))));
     },
-    [ask],
+    [ask, messagesRef],
   );
 
   return {messages, isReplying, sendMessage, retry};

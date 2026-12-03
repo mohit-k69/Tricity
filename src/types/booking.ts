@@ -1,5 +1,9 @@
-export const SHOWROOM_CITIES = ['Chandigarh', 'Mohali', 'Panchkula'] as const;
-export type ShowroomCity = (typeof SHOWROOM_CITIES)[number];
+import {CAR_CITIES, type CarCity} from './car.ts';
+import {UserFacingError} from './errors.ts';
+
+/** Showrooms are in the same three cities as the inventory. */
+export const SHOWROOM_CITIES = CAR_CITIES;
+export type ShowroomCity = CarCity;
 
 export type BookingStatus = 'confirmed' | 'cancelled';
 
@@ -27,7 +31,10 @@ export type NewBooking = Pick<
 /** The only fields a booking can be changed by. */
 export type BookingUpdates = Partial<Pick<Booking, 'preferred_date' | 'showroom_city' | 'status'>>;
 
-export class BookingError extends Error {
+/** Shown when a booking fails for a reason the user can't fix themselves. */
+export const BOOKING_FALLBACK_MESSAGE = 'Something went wrong with your booking. Please try again.';
+
+export class BookingError extends UserFacingError {
   constructor(message: string) {
     super(message);
     this.name = 'BookingError';

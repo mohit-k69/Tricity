@@ -58,13 +58,14 @@ function toAuthError(error: ErrorLike): AuthError {
   return new AuthError('unavailable', UNAVAILABLE_MESSAGE);
 }
 
+/** The signed-in result, or an error when Supabase returned no session. */
+function toResult(session: Session | null, isNewAccount: boolean): AuthResult {
+  if (!session) throw new AuthError('unavailable', UNAVAILABLE_MESSAGE);
+  return {user: toAuthUser(session.user), isNewAccount};
+}
+
 export function createAuthService(client: AuthClient): AuthService {
   const {auth} = client;
-
-  const toResult = (session: Session | null, isNewAccount: boolean): AuthResult => {
-    if (!session) throw new AuthError('unavailable', UNAVAILABLE_MESSAGE);
-    return {user: toAuthUser(session.user), isNewAccount};
-  };
 
   return {
     async signInOrSignUp(rawEmail, password) {

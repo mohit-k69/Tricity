@@ -1,3 +1,5 @@
+import {UserFacingError} from './errors.ts';
+
 export type AuthProvider = 'email' | 'google';
 
 export interface AuthUser {
@@ -22,7 +24,7 @@ export type AuthErrorCode =
   | 'not-signed-in'
   | 'unavailable';
 
-export class AuthError extends Error {
+export class AuthError extends UserFacingError {
   readonly code: AuthErrorCode;
   constructor(code: AuthErrorCode, message: string) {
     super(message);

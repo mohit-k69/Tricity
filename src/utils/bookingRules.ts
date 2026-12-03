@@ -7,7 +7,10 @@ import {
   type ShowroomCity,
 } from '../types/booking.ts';
 
-const isShowroomCity = (value: unknown): value is ShowroomCity =>
+/** How far ahead a test drive can be booked. */
+export const MAX_DAYS_AHEAD = 60;
+
+export const isShowroomCity = (value: unknown): value is ShowroomCity =>
   (SHOWROOM_CITIES as readonly unknown[]).includes(value);
 
 const isStatus = (value: unknown): value is BookingStatus =>
@@ -23,9 +26,10 @@ export function isDbDate(value: unknown): value is string {
   );
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
 /** The date as the user sees it on their device (not shifted to UTC), as YYYY-MM-DD. */
 export function toDbDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
@@ -39,6 +43,32 @@ export function fromDbDate(value: string): Date | null {
 /** The local day `days` after `from` (0 = same day), as YYYY-MM-DD. */
 export function dbDateAfter(from: Date, days: number): string {
   return toDbDate(new Date(from.getFullYear(), from.getMonth(), from.getDate() + days));
+}
+
+/** First and last day a test drive can be booked for, as YYYY-MM-DD. */
+export function bookableDateRange(today: Date): {min: string; max: string} {
+  return {min: toDbDate(today), max: dbDateAfter(today, MAX_DAYS_AHEAD)};
+}
+
+/** Null when `value` (YYYY-MM-DD, or '' when empty) is bookable, else what to fix. */
+export function preferredDateProblem(value: string, today: Date): string | null {
+  const {min, max} = bookableDateRange(today);
+  return isDbDate(value) && value >= min && value <= max
+    ? null
+    : `Choose a date between today and the next ${MAX_DAYS_AHEAD} days.`;
+}
+
+const BOOKING_DATE_FORMAT = new Intl.DateTimeFormat('en-IN', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/** "Fri, 20 Dec 2026" for a YYYY-MM-DD value (the value itself if it can't be read). */
+export function formatBookingDate(value: string): string {
+  const date = fromDbDate(value);
+  return date ? BOOKING_DATE_FORMAT.format(date) : value;
 }
 
 /** Returns the cleaned booking, or throws a BookingError saying what to fix. */

@@ -1,4 +1,5 @@
 import type {Car} from './car.ts';
+import {UserFacingError} from './errors.ts';
 
 /** One past message sent to the Edge Function as context. */
 export interface ChatTurn {
@@ -31,7 +32,7 @@ export type ChatMessage =
 export type ChatErrorKind =
   'network' | 'timeout' | 'rate-limit' | 'unauthorized' | 'server' | 'empty';
 
-export class ChatError extends Error {
+export class ChatError extends UserFacingError {
   readonly kind: ChatErrorKind;
   constructor(kind: ChatErrorKind, message: string) {
     super(message);

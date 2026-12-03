@@ -1,13 +1,37 @@
 @import 'tailwindcss';
 
+/*
+ * Design tokens. Every colour in the app comes from here, so a component
+ * never hard-codes a hex value (use e.g. `text-danger`, `border-border-hover`).
+ */
 @theme {
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Brand and text */
   --color-brand: #8b5a2b;
   --color-ink-primary: #222222;
   --color-ink-secondary: #717171;
+  --color-ink-muted: #484848; /* unselected pill text */
+  --color-ink-placeholder: #cfcfcf; /* car icon on a missing photo */
+
+  /* Surfaces */
+  --color-canvas: #f3f1ee; /* behind the app frame on wide screens */
   --color-surface-pill: #f2f2f2;
+  --color-surface-pill-hover: #e8e8e8;
+  --color-surface-hover: #fafafa; /* outlined buttons on hover */
+  --color-surface-placeholder: #efefef; /* image placeholder */
+  --color-surface-skeleton: #e9e9e9; /* loading bars */
+
+  /* Borders */
   --color-border-hairline: #ebebeb;
   --color-border-subtle: #dddddd;
+  --color-border-selected: #d4d4d4; /* selected pill */
+  --color-border-emphasis: #c8c8c8; /* lifted buttons / composer on hover or focus */
+  --color-border-hover: #b0b0b0; /* outlined buttons on hover */
+
+  /* Feedback */
+  --color-danger: #c13515;
+  --color-success: #22a35a;
 }
 
 @layer base {
@@ -15,7 +39,7 @@
   body {
     overscroll-behavior: none;
     background-color: #ffffff;
-    color: #222222;
+    color: var(--color-ink-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

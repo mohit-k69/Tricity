@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {useLatestRef} from './useLatestRef';
 
 /**
  * Thin wrapper over the browser Web Speech API (Chrome, Edge, Safari).
@@ -81,10 +82,8 @@ export function useSpeechRecognition({
   const isSupported = getSpeechRecognitionConstructor() !== null;
 
   // Keep the latest callbacks without restarting recognition on every render.
-  const onTranscriptRef = useRef(onTranscript);
-  const onErrorRef = useRef(onError);
-  onTranscriptRef.current = onTranscript;
-  onErrorRef.current = onError;
+  const onTranscriptRef = useLatestRef(onTranscript);
+  const onErrorRef = useLatestRef(onError);
 
   const stop = useCallback(() => {
     recognitionRef.current?.stop();
@@ -132,7 +131,7 @@ export function useSpeechRecognition({
       setIsListening(false);
       onErrorRef.current?.('Voice input stopped. Please try again.');
     }
-  }, [lang]);
+  }, [lang, onTranscriptRef, onErrorRef]);
 
   // Stop listening if the screen unmounts mid-dictation.
   useEffect(() => () => recognitionRef.current?.abort(), []);

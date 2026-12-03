@@ -1,3 +1,5 @@
+import {UserFacingError} from './errors.ts';
+
 export const CAR_CITIES = ['Chandigarh', 'Mohali', 'Panchkula'] as const;
 /** Exact `public.cars.city` values. */
 export type CarCity = (typeof CAR_CITIES)[number];
@@ -57,7 +59,7 @@ export interface CarsPage {
   total: number;
 }
 
-export class CarsError extends Error {
+export class CarsError extends UserFacingError {
   constructor(message: string) {
     super(message);
     this.name = 'CarsError';
