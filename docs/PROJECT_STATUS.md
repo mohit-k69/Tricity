@@ -2,6 +2,23 @@
 
 _Last updated: 3 Dec 2026, end of the frontend phase._
 
+## Update: booking management in the Rizz chat (not deployed yet)
+
+- "I want to reschedule my test drive" (or view / cancel / book) opens a
+  booking panel in the conversation. Guests sign in there (email +
+  password via `signInWithPassword`; never sign-up, never through the chat
+  text); signed-in customers aren't asked again.
+- The panel lists only the customer's own bookings (their session + RLS),
+  asks which one, takes a new date and showroom, checks
+  `test_drive_availability()`, and changes nothing until they confirm.
+- The chat function never reads or writes bookings: it only returns a
+  checked `booking_action` hint. Passwords never reach it or the model.
+- New migration `20261203140000_booking_rules.sql`: one confirmed test drive
+  per car per day, only available cars, within 60 days, max 5 upcoming per
+  customer, only confirmed bookings can be changed, no re-assigning.
+- No guest bookings without an account exist (the column is `NOT NULL`);
+  the process for any future imports is in `docs/GUEST_BOOKINGS.md`.
+
 ## Update: chat v5 release prep (not deployed yet)
 
 - `supabase/config.toml` pins `[functions.chat] verify_jwt = false` (guests

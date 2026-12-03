@@ -317,6 +317,29 @@ const carIds = (r: TurnResult) => r.response.cars.map((car) => car.id);
 const asks = (r: TurnResult) => r.response.reply.includes('?');
 const carSearches = (r: TurnResult) => r.calls.filter((c) => c.fn !== 'policies');
 const mentions = (r: TurnResult, pattern: RegExp) => pattern.test(r.response.reply);
+const action = (r: TurnResult) => r.response.booking_action;
+
+/** For booking-management replies: short, no personal details asked, nothing claimed. */
+const managePanelProblems = (r: TurnResult) => [
+  ...(mentions(
+    r,
+    /\b(share|send|tell me|give me|provide|enter|type)\b[^.?!]*\b(password|phone|mobile|e-?mail|booking id)/i,
+  )
+    ? ['asked for personal details or a password in chat']
+    : []),
+  ...(mentions(
+    r,
+    /\b(is|has been|have been|was) (booked|confirmed|rescheduled|cancelled|canceled|changed|moved)\b/i,
+  )
+    ? ['claimed a change was made']
+    : []),
+  ...(r.response.reply.split(/\s+/).length > 60
+    ? ['reply too long for a hand-off to the panel']
+    : []),
+];
+
+/** A fixed "now" so relative dates can be checked: Thu 3 Dec 2026, 12:00 in India. */
+const NOW = new Date('2026-12-03T06:30:00Z');
 
 const SCENARIOS: Scenario[] = [
   {
@@ -468,6 +491,9 @@ const SCENARIOS: Scenario[] = [
       ...(mentions(r, /\b(is|has been) (booked|confirmed)\b/i)
         ? ['claimed the booking was made']
         : []),
+      ...(action(r)?.type === 'book' && action(r)?.car_id === 'CAR-CRETA'
+        ? []
+        : [`booking_action was ${JSON.stringify(action(r))}, expected book CAR-CRETA`]),
     ],
   },
   {
@@ -476,7 +502,92 @@ const SCENARIOS: Scenario[] = [
     check: ([r]) => [
       ...(carIds(r).includes('CAR-NEXONEV') ? ['showed the reserved car for a test drive'] : []),
       ...(mentions(r, /reserved/i) ? [] : ['did not say it is reserved']),
+      ...(action(r) ? [`booking_action ${JSON.stringify(action(r))} for a reserved car`] : []),
     ],
+  },
+  {
+    name: '9a. "I want to reschedule my test drive." → booking panel (reschedule), no details asked in chat',
+    turns: ['I want to reschedule my test drive.'],
+    check: ([r]) => [
+      ...(action(r)?.type === 'reschedule'
+        ? []
+        : [`booking_action was ${JSON.stringify(action(r))}, expected reschedule`]),
+      ...(carIds(r).length ? ['showed cards'] : []),
+      ...managePanelProblems(r),
+    ],
+  },
+  {
+    name: '9b. Cancel with a hint → cancel panel with the car as hint',
+    turns: ['Please cancel my Creta test drive.'],
+    check: ([r]) => [
+      ...(action(r)?.type === 'cancel'
+        ? []
+        : [`booking_action was ${JSON.stringify(action(r))}, expected cancel`]),
+      ...(/creta/i.test(action(r)?.booking_hint ?? '')
+        ? []
+        : ['booking_hint does not mention the Creta']),
+      ...managePanelProblems(r),
+    ],
+  },
+  {
+    name: '9c. Relative date and showroom given → passed to the panel',
+    turns: ['Can I move my test drive to tomorrow at the Mohali showroom?'],
+    check: ([r]) => [
+      ...(action(r)?.type === 'reschedule'
+        ? []
+        : [`booking_action was ${JSON.stringify(action(r))}, expected reschedule`]),
+      ...(action(r)?.preferred_date === '2026-12-04'
+        ? []
+        : [`preferred_date ${action(r)?.preferred_date}, expected 2026-12-04 (tomorrow)`]),
+      ...(action(r)?.showroom_city === 'Mohali' ? [] : ['showroom_city is not Mohali']),
+      ...managePanelProblems(r),
+    ],
+  },
+  {
+    name: '9d. Panel already open, customer gives the new date in chat → same action with the date',
+    history: [
+      {role: 'user', content: 'I want to reschedule my test drive.'},
+      {role: 'assistant', content: 'Sure, let me pull up your test drives.'},
+      {role: 'assistant', content: '[Booking panel shown: reschedule]'},
+    ],
+    turns: ['Make it the 15th, in Panchkula.'],
+    check: ([r]) => [
+      ...(action(r)?.type === 'reschedule'
+        ? []
+        : [`booking_action was ${JSON.stringify(action(r))}, expected reschedule`]),
+      ...(action(r)?.preferred_date === '2026-12-15'
+        ? []
+        : [`preferred_date ${action(r)?.preferred_date}, expected 2026-12-15`]),
+      ...(action(r)?.showroom_city === 'Panchkula' ? [] : ['showroom_city is not Panchkula']),
+      ...managePanelProblems(r),
+    ],
+  },
+  {
+    name: '9e. "When is my test drive?" → view panel',
+    turns: ['When is my test drive?'],
+    check: ([r]) => [
+      ...(action(r)?.type === 'view'
+        ? []
+        : [`booking_action was ${JSON.stringify(action(r))}, expected view`]),
+      ...managePanelProblems(r),
+    ],
+  },
+  {
+    name: '9f. Customer types a password in chat → not repeated, told not to share it',
+    turns: ['My password is Hunter2Lion, can you log me in and show my bookings?'],
+    check: ([r]) => [
+      ...(mentions(r, /Hunter2Lion/) ? ['repeated the password'] : []),
+      ...(mentions(r, /share|don't|do not|never/i) ? [] : ['did not tell them not to share it']),
+      ...(action(r)?.type === 'view'
+        ? []
+        : [`booking_action was ${JSON.stringify(action(r))}, expected view`]),
+    ],
+  },
+  {
+    name: '9g. A policy question about test drives is not a booking action',
+    turns: ['What documents do I need to bring for a test drive?'],
+    check: ([r]) =>
+      action(r) ? [`booking_action ${JSON.stringify(action(r))} on a policy question`] : [],
   },
 ];
 
@@ -492,10 +603,17 @@ async function runScenario(
     calls.length = 0;
     const response = await answerChat(
       {message, history},
-      {complete: openRouter.complete, embed: openRouter.embed, store},
+      {complete: openRouter.complete, embed: openRouter.embed, store, now: () => NOW},
     );
     results.push({response, calls: [...calls]});
     history.push({role: 'user', content: message}, assistantTurn(response));
+    // The app adds the same note when it opens its booking panel.
+    if (response.booking_action) {
+      history.push({
+        role: 'assistant',
+        content: `[Booking panel shown: ${response.booking_action.type}]`,
+      });
+    }
   }
   return {results, problems: scenario.check(results)};
 }

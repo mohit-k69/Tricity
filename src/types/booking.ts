@@ -5,7 +5,8 @@ import {UserFacingError} from './errors.ts';
 export const SHOWROOM_CITIES = CAR_CITIES;
 export type ShowroomCity = CarCity;
 
-export type BookingStatus = 'confirmed' | 'cancelled';
+/** 'completed' is set by showroom staff after the drive. */
+export type BookingStatus = 'confirmed' | 'cancelled' | 'completed';
 
 /** A row of `public.bookings` (exact column names). */
 export interface Booking {
@@ -30,6 +31,10 @@ export type NewBooking = Pick<
 
 /** The only fields a booking can be changed by. */
 export type BookingUpdates = Partial<Pick<Booking, 'preferred_date' | 'showroom_city' | 'status'>>;
+
+/** The database's answer to "can this car be test driven on this day?". */
+export type TestDriveAvailability =
+  'available' | 'slot_taken' | 'car_unavailable' | 'out_of_range' | 'invalid_showroom';
 
 /** Shown when a booking fails for a reason the user can't fix themselves. */
 export const BOOKING_FALLBACK_MESSAGE = 'Something went wrong with your booking. Please try again.';

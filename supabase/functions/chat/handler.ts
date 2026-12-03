@@ -41,6 +41,25 @@ export interface ChatDeps {
   checkRateLimit?: () => Promise<RateLimitVerdict>;
   /** Server-side log of each retrieval (never sent to the model). */
   log?: (event: Record<string, unknown>) => void;
+  /** The current time (tests pass a fixed one). */
+  now?: () => Date;
+}
+
+export const BOOKING_ACTION_TYPES = ['view', 'book', 'reschedule', 'cancel'] as const;
+const SHOWROOM_CITIES = ['Chandigarh', 'Mohali', 'Panchkula'] as const;
+const MAX_DAYS_AHEAD = 60;
+
+/**
+ * What the customer wants to do with their test drives. Only a hint for the
+ * app's booking panel, which signs the customer in and makes every change
+ * with their own session: this function never reads or writes bookings.
+ */
+export interface BookingAction {
+  type: (typeof BOOKING_ACTION_TYPES)[number];
+  car_id?: string;
+  booking_hint?: string;
+  preferred_date?: string;
+  showroom_city?: (typeof SHOWROOM_CITIES)[number];
 }
 
 export interface ChatCitation {
@@ -65,6 +84,8 @@ export interface ChatResponse {
   reply: string;
   cars: CarRow[];
   citations: ChatCitation[];
+  /** Set when the customer wants to view, book, reschedule or cancel a test drive. */
+  booking_action: BookingAction | null;
   router: RouterTrace[];
 }
 
@@ -98,6 +119,7 @@ export function parseModelAnswer(content: string | null): {
   reply: string;
   carIds: string[];
   citations: {doc_name: string; section_header: string}[];
+  bookingAction: unknown;
 } {
   const raw = (content ?? '').trim();
   let parsed: unknown;
@@ -111,7 +133,14 @@ export function parseModelAnswer(content: string | null): {
     }
   }
   if (!isObject(parsed)) {
-    return {lead_text: '', follow_up: '', reply: raw, carIds: [], citations: []};
+    return {
+      lead_text: '',
+      follow_up: '',
+      reply: raw,
+      carIds: [],
+      citations: [],
+      bookingAction: null,
+    };
   }
   const carIds = (Array.isArray(parsed.cars) ? parsed.cars : [])
     .map((car) => (isObject(car) ? car.id : car))
@@ -130,7 +159,69 @@ export function parseModelAnswer(content: string | null): {
     reply: text(parsed.reply),
     carIds,
     citations,
+    bookingAction: parsed.booking_action ?? null,
   };
+}
+
+/** YYYY-MM-DD for `date` in India. */
+export function indiaDate(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Kolkata'}).format(date);
+}
+
+/** "Today is Thursday, 3 December 2026 (2026-12-03) in India." for relative dates. */
+export function todayNote(date: Date): string {
+  const long = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+  return `Today is ${long} (${indiaDate(date)}) in India.`;
+}
+
+const addDays = (value: string, days: number) => {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+const isRealDate = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+
+/**
+ * The model's booking_action, keeping only well-formed fields: a known type,
+ * a car this turn's search returned (and that is available) for 'book', a
+ * bookable date and a real showroom. Anything else is dropped.
+ */
+export function resolveBookingAction(
+  raw: unknown,
+  carsSeen: ReadonlyMap<string, CarRow>,
+  today: string,
+): BookingAction | null {
+  if (!isObject(raw)) return null;
+  const type = BOOKING_ACTION_TYPES.find((value) => value === text(raw.type).toLowerCase());
+  if (!type) return null;
+  const action: BookingAction = {type};
+  if (type === 'book') {
+    const car = carsSeen.get(text(raw.car_id));
+    if (!car || car.stock_status !== 'available') return null;
+    action.car_id = String(car.id);
+  } else {
+    const hint = text(raw.booking_hint)
+      .replace(/[[\]{}<>]/g, '')
+      .slice(0, 60)
+      .trim();
+    if (hint) action.booking_hint = hint;
+  }
+  const date = text(raw.preferred_date);
+  if (isRealDate(date) && date >= today && date <= addDays(today, MAX_DAYS_AHEAD)) {
+    action.preferred_date = date;
+  }
+  const city = SHOWROOM_CITIES.find((name) => same(name, text(raw.showroom_city)));
+  if (city) action.showroom_city = city;
+  return action;
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) =>
@@ -182,8 +273,10 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
   const {message, history} = readChatRequest(body);
   const verdict = await deps.checkRateLimit?.();
   if (verdict && !verdict.allowed) throw new RateLimitError(verdict.retryAfterSeconds);
+  const now = deps.now?.() ?? new Date();
   const messages: LlmMessage[] = [
     {role: 'system', content: SYSTEM_PROMPT},
+    {role: 'system', content: todayNote(now)},
     ...history,
     {role: 'user', content: message},
   ];
@@ -243,10 +336,15 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
   }
 
   const answer = parseModelAnswer(content);
+  const bookingAction = resolveBookingAction(answer.bookingAction, carsSeen, indiaDate(now));
   // Cards are only the cars the model chose, and only ones a search returned this
   // turn. An empty (or missing) `cars` means no cards: retrieved cars are never
   // shown as a fallback, because many turns search without recommending.
-  const cars = [...new Set(answer.carIds)]
+  // A car to book is always among the cards (the app books it from there).
+  const carIds = [
+    ...new Set([...(bookingAction?.car_id ? [bookingAction.car_id] : []), ...answer.carIds]),
+  ];
+  const cars = carIds
     .flatMap((id) => (carsSeen.has(id) ? [carsSeen.get(id)!] : []))
     .slice(0, MAX_CARS_SHOWN);
   const citations = resolveCitations(answer.citations, policiesSeen);
@@ -256,5 +354,13 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
   const reply =
     (lead || followUp ? [lead, followUp].filter(Boolean).join('\n\n') : answer.reply) ||
     (cars.length ? '' : FALLBACK_REPLY);
-  return {lead_text: lead, follow_up: followUp, reply, cars, citations, router};
+  return {
+    lead_text: lead,
+    follow_up: followUp,
+    reply,
+    cars,
+    citations,
+    booking_action: bookingAction,
+    router,
+  };
 }

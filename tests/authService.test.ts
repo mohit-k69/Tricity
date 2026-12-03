@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createAuthService, type AuthClient} from '../src/services/authService.ts';
+import {AuthError} from '../src/types/auth.ts';
 import {
   initialsFor,
   isValidEmail,
@@ -159,4 +160,80 @@ test('validation helpers', () => {
   assert.equal(normalizeName('x'.repeat(61)), null);
   assert.equal(initialsFor('Asha Verma', 'a@b.co'), 'AV');
   assert.equal(initialsFor('', 'asha.verma@b.co'), 'AV');
+});
+
+// --- Sign in only (Rizz's in-chat sign-in) ----------------------------------
+/** Records the exact credentials sent to Supabase Auth. */
+function signInClient(reply: Reply) {
+  const sent: Record<string, string>[] = [];
+  const calls: string[] = [];
+  const client = {
+    auth: {
+      signInWithPassword: async (credentials: Record<string, string>) => (
+        sent.push(credentials),
+        calls.push('signInWithPassword'),
+        reply
+      ),
+      signUp: async () => (calls.push('signUp'), fail(null)),
+      updateUser: async () => fail(null),
+      signOut: async () => ({error: null}),
+    },
+    rpc: async () => ({error: null}),
+  } as unknown as AuthClient;
+  return {sent, calls, auth: createAuthService(client)};
+}
+
+test('signIn: an existing account signs in with signInWithPassword (email normalised)', async () => {
+  const {sent, calls, auth} = signInClient(ok(USER));
+  const result = await auth.signIn('  Asha@Example.com ', 'secret1');
+  assert.equal(result.user.id, 'u1');
+  assert.equal(result.isNewAccount, false);
+  assert.deepEqual(sent, [{email: 'asha@example.com', password: 'secret1'}]);
+  assert.deepEqual(calls, ['signInWithPassword']);
+});
+
+test('signIn: an incorrect password is reported and never creates an account', async () => {
+  const {calls, auth} = signInClient(fail(INVALID));
+  await assert.rejects(auth.signIn('asha@example.com', 'wrong-one'), (error) => {
+    assert.ok(error instanceof AuthError);
+    assert.equal(error.code, 'wrong-password');
+    // Same message for an unknown email, so accounts can't be probed.
+    assert.equal(error.message, 'Incorrect email or password. Please try again.');
+    // The password is never part of an error message.
+    assert.ok(!error.message.includes('wrong-one'));
+    return true;
+  });
+  assert.deepEqual(calls, ['signInWithPassword']);
+});
+
+test('signIn: phone numbers go to phone sign-in (E.164); if it is off, the customer is told to use email', async () => {
+  const {sent, auth} = signInClient(ok(USER));
+  await auth.signIn('98765 43210', 'secret1');
+  await auth.signIn('+91 98765-43210', 'secret1');
+  assert.deepEqual(sent, [
+    {phone: '+919876543210', password: 'secret1'},
+    {phone: '+919876543210', password: 'secret1'},
+  ]);
+
+  const disabled = signInClient(
+    fail({code: 'phone_provider_disabled', message: 'Phone logins are disabled', status: 400}),
+  );
+  await assert.rejects(disabled.auth.signIn('9876543210', 'secret1'), {
+    message: "Phone sign-in isn't available. Use the email address on your account.",
+  });
+});
+
+test('signIn: missing password or a malformed email is caught before calling Supabase', async () => {
+  const {calls, auth} = signInClient(ok(USER));
+  await assert.rejects(auth.signIn('asha@example.com', ''), {code: 'wrong-password'});
+  await assert.rejects(auth.signIn('asha', 'secret1'), {code: 'invalid-email'});
+  assert.deepEqual(calls, []);
+});
+
+test('signIn: rate limits and outages are not reported as a wrong password', async () => {
+  const limited = signInClient(fail({code: 'over_request_rate_limit', status: 429}));
+  await assert.rejects(limited.auth.signIn('asha@example.com', 'secret1'), {
+    code: 'unavailable',
+    message: 'Too many attempts. Please wait a moment and try again.',
+  });
 });

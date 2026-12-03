@@ -305,3 +305,62 @@ test('a reply that takes too long times out', async () => {
     (error: unknown) => error instanceof ChatError && error.kind === 'timeout',
   );
 });
+
+// --- Booking intents ----------------------------------------------------------
+test('booking_action becomes a booking intent; malformed fields are dropped', () => {
+  const parsed = parseChatResponse({
+    lead_text: 'Sure, let me pull up your test drives.',
+    cars: [],
+    booking_action: {
+      type: 'reschedule',
+      booking_hint: 'Creta',
+      preferred_date: '2026-12-12',
+      showroom_city: 'mohali',
+      car_id: 'ignored-for-reschedule',
+    },
+  });
+  assert.deepEqual(parsed.bookingIntent, {
+    type: 'reschedule',
+    bookingHint: 'Creta',
+    preferredDate: '2026-12-12',
+    showroomCity: 'Mohali',
+  });
+  assert.deepEqual(
+    parseChatResponse({reply: 'x', booking_action: {type: 'cancel', preferred_date: '12/12'}})
+      .bookingIntent,
+    {type: 'cancel'},
+  );
+  assert.deepEqual(
+    parseChatResponse({reply: 'x', booking_action: {type: 'book', car_id: 'A'}}).bookingIntent,
+    {type: 'book', carId: 'A'},
+  );
+  for (const booking_action of [null, {type: 'book'}, {type: 'drop_table'}, 'view']) {
+    assert.equal(parseChatResponse({reply: 'x', booking_action}).bookingIntent, undefined);
+  }
+});
+
+test('history: a booking panel is sent only as a short note, never with booking or sign-in details', () => {
+  const messages: ChatMessage[] = [
+    {id: 'u', role: 'user', text: 'I want to reschedule my test drive'},
+    {
+      id: 'a',
+      role: 'assistant',
+      text: 'Sure, let me pull up your test drives.',
+      cars: [],
+      citations: [],
+    },
+    {
+      id: 'p',
+      role: 'booking',
+      intent: {type: 'reschedule', bookingHint: 'Creta'},
+      selectedBookingId: 'b-1',
+      status: 'open',
+    },
+  ];
+  assert.deepEqual(toHistory(messages), [
+    {role: 'user', content: 'I want to reschedule my test drive'},
+    {role: 'assistant', content: 'Sure, let me pull up your test drives.'},
+    {role: 'assistant', content: '[Booking panel shown: reschedule]'},
+  ]);
+  assert.ok(!JSON.stringify(toHistory(messages)).includes('b-1'));
+});

@@ -17,6 +17,8 @@ export interface AuthState {
   isReady: boolean;
   /** Signs in, or creates the account when the email is new. */
   signInOrSignUp: (email: string, password: string) => Promise<AuthResult>;
+  /** Signs in an existing account only (email, or phone if enabled). */
+  signIn: (identifier: string, password: string) => Promise<AuthResult>;
   updateName: (name: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
   /** Permanently deletes the account (and its bookings) from the backend. */
@@ -74,6 +76,12 @@ export function AuthProvider({children}: {children: ReactNode}) {
     return result;
   }, []);
 
+  const signIn = useCallback(async (identifier: string, password: string) => {
+    const result = await service.signIn(identifier, password);
+    setUser(result.user);
+    return result;
+  }, []);
+
   const updateName = useCallback(async (name: string) => {
     const updated = await service.updateName(name);
     setUser(updated);
@@ -104,6 +112,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       user,
       isReady,
       signInOrSignUp,
+      signIn,
       updateName,
       signOut,
       deleteAccount,
@@ -116,6 +125,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       user,
       isReady,
       signInOrSignUp,
+      signIn,
       updateName,
       signOut,
       deleteAccount,

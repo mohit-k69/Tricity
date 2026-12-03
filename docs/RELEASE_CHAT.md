@@ -1,20 +1,28 @@
-# Release: chat function v5 (Rizz query router + rate limits)
+# Release: chat function v5 (Rizz query router, rate limits, in-chat booking management)
 
 What ships:
 
-| Part     | Change                                                                                                                       | Reversible by                                 |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Database | `20261203120000`: new `match_cars` overload. `20261203130000`: `chat_rate_limits` + `chat_rate_limit_hit`. Additive only.    | Rollback SQL below (tested)                   |
-| Function | `chat` v5: router, consultative prompt, rate limits, read-only tools. `verify_jwt = false` pinned in `supabase/config.toml`. | Redeploy the v4 backup                        |
-| App      | 16 messages of history, "cars shown" notes. Works with v4 and v5.                                                            | Revert the merge on `main` (Vercel redeploys) |
+| Part     | Change                                                                                                                                                                                 | Reversible by                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Database | `20261203120000`: new `match_cars` overload. `20261203130000`: `chat_rate_limits` + `chat_rate_limit_hit`. `20261203140000`: booking rules + `test_drive_availability`. Additive only. | Rollback SQL below (tested)                   |
+| Function | `chat` v5: router, consultative prompt, rate limits, read-only tools, `booking_action` hints. `verify_jwt = false` pinned in `supabase/config.toml`.                                   | Redeploy the v4 backup                        |
+| App      | 16 messages of history, "cars shown" notes, in-chat sign-in and booking panel. Works with v4 and v5 (with v4 there is simply no panel).                                                | Revert the merge on `main` (Vercel redeploys) |
 
-**Behaviour change:** Rizz no longer books, reschedules or cancels test drives
-in chat. A test-drive request shows the car's card; its **Book Test Drive**
-button opens the app's booking sheet (signed-in users, row-level security).
+**Behaviour change:** the chat function no longer touches bookings at all.
+Booking requests in the chat ("I want to reschedule my test drive") open a
+booking panel in the conversation: it signs the customer in if needed, then
+shows, books, reschedules or cancels only their own bookings with their own
+session (row-level security), after an availability check and their
+explicit confirmation. See "Booking management" in
+`docs/RIZZ_SYSTEM_PROMPT.md`.
 
 Order matters: **database, then function, then app.** The migrations only
-add things, so the live v4 function keeps working after step 2; v5 needs
-them in place before step 3.
+add things, so the live v4 function and the current app keep working after
+step 2; v5 and the new app need them in place.
+
+The booking rules apply to every signed-in client from step 2 on, including
+the current app's booking sheet and My bookings (for valid bookings nothing
+changes). They don't apply to server code using the service role.
 
 ```bash
 export PROJECT_REF=<project ref>
@@ -68,10 +76,19 @@ supabase migration list --linked
 supabase db push --dry-run --linked
 ```
 
-Go on only if the dry run lists exactly these two, and nothing else:
+Go on only if the dry run lists exactly these three, and nothing else:
 
 - `20261203120000_match_cars_and_policy_chunks.sql`
 - `20261203130000_chat_rate_limits.sql`
+- `20261203140000_booking_rules.sql`
+
+`20261203140000` stops by itself if two confirmed bookings share a car and
+date (none do today). Its tests run against an empty scratch Postgres, never
+the project:
+
+```bash
+createdb bookings_test && psql -v ON_ERROR_STOP=1 -d bookings_test -f supabase/tests/bookings_security.sql
+```
 
 Also confirm the secrets exist (names only):
 
@@ -103,6 +120,12 @@ Expected: two `match_cars` (the original with `anon = t`, the new one with
 `anon = f`), `match_policy_chunks` (`anon = t`, unchanged), and the two new
 helpers (`anon = f`). Rizz v4 should still answer in the app.
 
+```bash
+supabase db query --remote="$PROJECT_REF" --read-only "select tgname from pg_trigger where tgrelid = 'public.bookings'::regclass and not tgisinternal; select has_function_privilege('anon', 'public.test_drive_availability(text, date, text, uuid)', 'execute') as anon, has_function_privilege('authenticated', 'public.test_drive_availability(text, date, text, uuid)', 'execute') as signed_in"
+```
+
+Expected: `bookings_enforce_rules`; `anon = f`, `signed_in = t`.
+
 ## 3. Deploy the function
 
 ```bash
@@ -120,6 +143,16 @@ Smoke test in the app, as a guest and signed in:
 - "Who are you?" gets an answer and no cards.
 - "Show me SUVs under 15 lakh" gets cards.
 - "Can I test drive the <a car from the cards>?" gets that car's card.
+
+After step 4, with a test account that has a booking:
+
+- As a guest, "I want to reschedule my test drive" shows the sign-in form in
+  the chat. A wrong password says "Incorrect email or password" and clears
+  the field.
+- Signed in: the booking is listed, a new date can be checked and
+  confirmed, and My bookings shows the new date.
+- "Cancel my test drive" asks for confirmation, then shows it cancelled.
+- Another account never sees that booking.
 
 Function logs (Dashboard, Edge Functions, `chat`, Logs) should show
 `search_cars` / `search_policies` lines and no `rate_limit_error`.
@@ -151,7 +184,21 @@ cp ~/tricity-backups/chat-v4/supabase/functions/chat/index.ts /tmp/chat-v4/supab
 supabase functions deploy chat --no-verify-jwt --project-ref "$PROJECT_REF" --workdir /tmp/chat-v4
 ```
 
-**Database** (only after the function is back on v4; v5 needs these):
+**Database** (only after the app and function are rolled back; they need
+these). Booking rules:
+
+```sql
+begin;
+drop trigger if exists bookings_enforce_rules on public.bookings;
+drop function if exists public.bookings_enforce_rules();
+drop function if exists public.test_drive_availability(text, date, text, uuid);
+drop function if exists public.booking_check_slot(text, date, text);
+drop index if exists public.bookings_one_confirmed_per_car_day;
+drop index if exists public.bookings_user_id_idx;
+commit;
+```
+
+Router and rate limits:
 
 ```sql
 begin;
@@ -164,10 +211,10 @@ drop function if exists public.ilike_contains_pattern(text);
 commit;
 ```
 
-Then mark the two migrations as reverted:
+Then mark the migrations you rolled back as reverted:
 
 ```bash
-supabase migration repair 20261203120000 20261203130000 --status reverted --linked
+supabase migration repair 20261203120000 20261203130000 20261203140000 --status reverted --linked
 ```
 
 ## Later clean-up (separate release, once v5 has run cleanly)

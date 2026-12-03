@@ -1,7 +1,9 @@
 import {CAR_CITIES, type Car, type CarCity, type FuelType, type StockStatus} from '../types/car.ts';
+import {isDbDate, isShowroomCity} from '../utils/bookingRules.ts';
 import {carFullName} from '../utils/carFormat.ts';
 import {
   ChatError,
+  type BookingIntent,
   type ChatCitation,
   type ChatMessage,
   type ChatReply,
@@ -61,10 +63,21 @@ export function shownCarsNote(cars: readonly Car[]): string {
   return `[Cars shown: ${list}]`;
 }
 
+/**
+ * "[Booking panel shown: reschedule]": tells Rizz the app is already handling
+ * a booking request, without any booking details or personal data.
+ */
+export function bookingPanelNote(type: BookingIntent['type']): string {
+  return `[Booking panel shown: ${type}]`;
+}
+
 /** Earlier messages as context for the Edge Function (failed replies left out). */
 export function toHistory(messages: readonly ChatMessage[]): ChatTurn[] {
   return messages.flatMap((message): ChatTurn[] => {
     if (message.role === 'error') return [];
+    if (message.role === 'booking') {
+      return [{role: 'assistant', content: bookingPanelNote(message.intent.type)}];
+    }
     if (message.role === 'user') return [{role: 'user', content: message.text}];
     const note = shownCarsNote(message.cars);
     if (!note) return [{role: 'assistant', content: message.text}];
@@ -195,11 +208,33 @@ function replySections(
   return {text: joinParagraphs(intro, below), intro, followUp: below};
 }
 
+const BOOKING_TYPES: readonly BookingIntent['type'][] = ['view', 'book', 'reschedule', 'cancel'];
+
+/** `booking_action` from the response, keeping only well-formed fields. */
+export function toBookingIntent(raw: unknown): BookingIntent | undefined {
+  if (!isObject(raw)) return undefined;
+  const type = BOOKING_TYPES.find((value) => value === raw.type);
+  if (!type) return undefined;
+  const intent: BookingIntent = {type};
+  const carId = firstString(raw, ['car_id', 'carId']);
+  if (carId && type === 'book') intent.carId = carId;
+  const hint = firstString(raw, ['booking_hint', 'bookingHint']);
+  if (hint && type !== 'book') intent.bookingHint = hint.slice(0, 80);
+  const date = firstString(raw, ['preferred_date', 'preferredDate']);
+  if (date && isDbDate(date)) intent.preferredDate = date;
+  const city = firstString(raw, ['showroom_city', 'showroomCity']);
+  const matchedCity = CAR_CITIES.find((name) => name.toLowerCase() === city?.toLowerCase());
+  if (matchedCity && isShowroomCity(matchedCity)) intent.showroomCity = matchedCity;
+  // A booking needs a car; without one the reply itself asks which car.
+  return type === 'book' && !intent.carId ? undefined : intent;
+}
+
 /** Reads the reply text, citations and recommended cars from the response body. */
 export function parseChatResponse(body: unknown): ChatReplySections & {
   text: string;
   citations: ChatCitation[];
   cars: Car[];
+  bookingIntent?: BookingIntent;
 } {
   if (typeof body === 'string') return {text: body.trim(), citations: [], cars: []};
   if (!isObject(body)) return {text: '', citations: [], cars: []};
@@ -255,7 +290,8 @@ export function parseChatResponse(body: unknown): ChatReplySections & {
     }
   }
 
-  return {...sections, citations, cars};
+  const bookingIntent = toBookingIntent(source.booking_action);
+  return {...sections, citations, cars, ...(bookingIntent ? {bookingIntent} : {})};
 }
 
 /** Opener when the backend sent cars but no words. */
@@ -368,7 +404,7 @@ export function createChatService({
 
       const parsed = parseChatResponse(body);
       const cars = await withLiveCars(parsed.cars, lookupCars);
-      if (!parsed.text && cars.length === 0)
+      if (!parsed.text && cars.length === 0 && !parsed.bookingIntent)
         throw new ChatError('empty', CHAT_ERROR_MESSAGES.empty);
       return {...parsed, text: parsed.text || FALLBACK_CARS_INTRO, cars};
     },

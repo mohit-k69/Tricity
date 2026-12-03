@@ -11,8 +11,11 @@ import {
 import {
   answerChat,
   BadRequestError,
+  indiaDate,
   MAX_TOOL_ROUNDS,
   parseModelAnswer,
+  resolveBookingAction,
+  todayNote,
 } from '../supabase/functions/chat/handler.ts';
 import type {
   CompletionRequest,
@@ -445,12 +448,12 @@ test('a turn: route to tools, then answer with only real cars and retrieved cita
     {tool: 'search_policies', mode: 'semantic', result_count: 1},
   ]);
 
-  // First call: system prompt + allowed history + question, with tools.
+  // First call: system prompt + today's date + allowed history + question, with tools.
   const first = model.requests[0];
   assert.equal(first.messages[0].content, SYSTEM_PROMPT);
   assert.deepEqual(
     first.messages.slice(1).map((m) => m.role),
-    ['user', 'user'],
+    ['system', 'user', 'user'],
   );
   assert.ok(first.tools?.length);
   // Second call carries the tool results back to the model.
@@ -561,9 +564,10 @@ test('history: up to 16 earlier messages reach the model, including the cars-sho
   }));
   await answerChat({message: 'I like the Creta', history}, {...fakes(), complete: model.complete});
   const sent = model.requests[0].messages;
-  assert.equal(sent.length, 1 + 16 + 1);
-  assert.equal(sent[1].content, 'turn 4');
-  assert.match(String(sent[16].content), /\[Cars shown: .*id A\)\]/);
+  // System prompt, today's date, 16 history turns, the question.
+  assert.equal(sent.length, 2 + 16 + 1);
+  assert.equal(sent[2].content, 'turn 4');
+  assert.match(String(sent[17].content), /\[Cars shown: .*id A\)\]/);
 });
 
 test('prompt: adaptive advice, no forced question, no budget stretching', () => {
@@ -726,6 +730,130 @@ test('a rate-limited turn never reaches OpenRouter; invalid requests are not cou
 });
 
 // --- Prompt document stays in sync -----------------------------------------
+
+// --- Booking intents ----------------------------------------------------------
+const NOW = new Date('2026-12-03T20:00:00Z'); // 4 Dec 2026, 01:30 in India
+
+test("today's date is India's, and the model gets it for relative dates", async () => {
+  assert.equal(indiaDate(NOW), '2026-12-04');
+  assert.equal(todayNote(NOW), 'Today is Friday, 4 December 2026 (2026-12-04) in India.');
+  const model = scriptedModel([{content: '{"lead_text": "Hi."}', toolCalls: []}]);
+  await answerChat({message: 'hi'}, {...fakes(), complete: model.complete, now: () => NOW});
+  assert.equal(model.requests[0].messages[1].role, 'system');
+  assert.match(String(model.requests[0].messages[1].content), /2026-12-04/);
+});
+
+test('booking_action: only known types, real dates, real showrooms; hints cleaned', () => {
+  const seen = new Map([
+    ['A', car('A')],
+    ['R', car('R', {stock_status: 'reserved'})],
+  ]);
+  const today = '2026-12-04';
+  assert.deepEqual(
+    resolveBookingAction(
+      {
+        type: 'Reschedule',
+        booking_hint: 'the [Creta] one',
+        preferred_date: '2026-12-12',
+        showroom_city: 'mohali',
+        car_id: 'A',
+      },
+      seen,
+      today,
+    ),
+    {
+      type: 'reschedule',
+      booking_hint: 'the Creta one',
+      preferred_date: '2026-12-12',
+      showroom_city: 'Mohali',
+    },
+  );
+  assert.deepEqual(resolveBookingAction({type: 'view'}, seen, today), {type: 'view'});
+  // Past, too far ahead, impossible dates and unknown cities are dropped.
+  for (const preferred_date of ['2026-12-03', '2027-02-03', '2026-02-30', 'Friday']) {
+    assert.deepEqual(resolveBookingAction({type: 'cancel', preferred_date}, seen, today), {
+      type: 'cancel',
+    });
+  }
+  assert.deepEqual(resolveBookingAction({type: 'view', showroom_city: 'Delhi'}, seen, today), {
+    type: 'view',
+  });
+  // Booking needs a car this turn's search returned, and it must be available.
+  assert.deepEqual(resolveBookingAction({type: 'book', car_id: 'A'}, seen, today), {
+    type: 'book',
+    car_id: 'A',
+  });
+  assert.equal(resolveBookingAction({type: 'book', car_id: 'R'}, seen, today), null);
+  assert.equal(resolveBookingAction({type: 'book', car_id: 'ZZZ'}, seen, today), null);
+  assert.equal(resolveBookingAction({type: 'book'}, seen, today), null);
+  // Anything else is not an action.
+  for (const raw of [null, 'reschedule', {type: 'delete_all'}, {type: 'change_car'}]) {
+    assert.equal(resolveBookingAction(raw, seen, today), null);
+  }
+});
+
+test('a booking request returns booking_action without any booking lookup or OpenRouter extras', async () => {
+  const deps = fakes();
+  const model = scriptedModel([
+    {
+      content: JSON.stringify({
+        lead_text: 'Sure, let me pull up your test drives.',
+        cars: [],
+        booking_action: {type: 'reschedule', preferred_date: '2026-12-11'},
+      }),
+      toolCalls: [],
+    },
+  ]);
+  const response = await answerChat(
+    {message: 'I want to reschedule my test drive to next Friday'},
+    {...deps, complete: model.complete, now: () => NOW},
+  );
+  assert.deepEqual(response.booking_action, {type: 'reschedule', preferred_date: '2026-12-11'});
+  assert.deepEqual(response.cars, []);
+  assert.deepEqual(deps.calls, []);
+  // The tools the model can call are the two searches only: no booking tools.
+  assert.deepEqual(
+    (model.requests[0].tools as {function: {name: string}}[]).map((tool) => tool.function.name),
+    ['search_cars', 'search_policies'],
+  );
+});
+
+test('booking a car: its card is always in the reply; other replies have booking_action null', async () => {
+  const model = scriptedModel([
+    {content: null, toolCalls: [toolCall('c1', 'search_cars', {make: 'Hyundai', model: 'Creta'})]},
+    {
+      content:
+        '{"lead_text": "Tap Book Test Drive.", "cars": [], "booking_action": {"type": "book", "car_id": "A"}}',
+      toolCalls: [],
+    },
+  ]);
+  const response = await answerChat(
+    {message: 'Can I test drive the Creta?'},
+    {...fakes(), complete: model.complete, now: () => NOW},
+  );
+  assert.deepEqual(response.booking_action, {type: 'book', car_id: 'A'});
+  assert.deepEqual(
+    response.cars.map((row) => row.id),
+    ['A'],
+  );
+
+  const plain = scriptedModel([{content: '{"lead_text": "Hello!"}', toolCalls: []}]);
+  const hello = await answerChat({message: 'hi'}, {...fakes(), complete: plain.complete});
+  assert.equal(hello.booking_action, null);
+});
+
+test('prompt: booking requests go to the secure panel; Rizz never asks for passwords or claims changes', () => {
+  for (const rule of [
+    '"booking_action"',
+    'secure panel',
+    'never ask for their name, phone number, email, password or booking ID',
+    'Never say a booking was changed, cancelled or confirmed',
+    '[Booking panel shown: reschedule]',
+    "sign-in happens only in the app's secure sign-in form",
+  ]) {
+    assert.ok(SYSTEM_PROMPT.includes(rule), `prompt mentions: ${rule}`);
+  }
+});
 
 test('docs/RIZZ_SYSTEM_PROMPT.md shows the exact prompt the function uses', () => {
   const doc = readFileSync(new URL('../docs/RIZZ_SYSTEM_PROMPT.md', import.meta.url), 'utf8');

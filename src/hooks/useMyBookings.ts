@@ -1,6 +1,14 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {fetchCarSummaries} from '../api/cars';
-import {createBooking, deleteBooking, fetchMyBookings, updateBooking} from '../api/bookings';
+import {
+  cancelBooking,
+  createBooking,
+  deleteBooking,
+  fetchMyBookings,
+  rescheduleBooking,
+  updateBooking,
+} from '../api/bookings';
+import type {RescheduleChanges} from '../services/bookingService';
 import {queryKeys} from '../lib/queryKeys';
 import type {BookingUpdates, NewBooking} from '../types/booking';
 
@@ -35,5 +43,15 @@ export function useBookingMutations(userId: string | null) {
     onSuccess: refresh,
   });
 
-  return {create, update, remove};
+  const reschedule = useMutation({
+    mutationFn: ({bookingId, changes}: {bookingId: string; changes: RescheduleChanges}) =>
+      rescheduleBooking(bookingId, changes),
+    onSuccess: refresh,
+  });
+  const cancel = useMutation({
+    mutationFn: (bookingId: string) => cancelBooking(bookingId),
+    onSuccess: refresh,
+  });
+
+  return {create, update, remove, reschedule, cancel};
 }

@@ -1,3 +1,4 @@
+import type {ShowroomCity} from './booking.ts';
 import type {Car} from './car.ts';
 import {UserFacingError} from './errors.ts';
 
@@ -25,6 +26,25 @@ export interface ChatReplySections {
   followUp?: string;
 }
 
+export type BookingIntentType = 'view' | 'book' | 'reschedule' | 'cancel';
+
+/**
+ * What the customer wants to do with their test drives, as Rizz understood
+ * it (`booking_action` in the chat response). Only a hint for the in-chat
+ * booking panel: the panel signs the customer in and every change goes
+ * through their own session, never through the chat function.
+ */
+export interface BookingIntent {
+  type: BookingIntentType;
+  /** 'book': the car to book. */
+  carId?: string;
+  /** Words the customer used to point at a booking ("the Creta", "Friday's"). */
+  bookingHint?: string;
+  /** A new date the customer asked for (YYYY-MM-DD). */
+  preferredDate?: string;
+  showroomCity?: ShowroomCity;
+}
+
 /** A parsed reply from `functions/v1/chat`. */
 export interface ChatReply extends ChatReplySections {
   /** The whole reply as one text (also what goes back as history). */
@@ -32,7 +52,11 @@ export interface ChatReply extends ChatReplySections {
   citations: ChatCitation[];
   /** Recommended cars, refreshed from `public.cars` when possible. */
   cars: Car[];
+  bookingIntent?: BookingIntent;
 }
+
+/** Where an in-chat booking panel is. Only the newest open panel is shown. */
+export type BookingPanelStatus = 'open' | 'done' | 'closed';
 
 /** A message in the Rizz AI conversation. */
 export type ChatMessage =
@@ -45,7 +69,22 @@ export type ChatMessage =
       citations: ChatCitation[];
     } & ChatReplySections)
   /** A failed reply: shown inline with a retry button, never sent as history. */
-  | {id: string; role: 'error'; text: string; question: string};
+  | {id: string; role: 'error'; text: string; question: string}
+  /**
+   * The in-chat booking panel (sign-in, pick a booking, date, confirm).
+   * Holds no personal details or passwords; only a short note about it goes
+   * back as history.
+   */
+  | {
+      id: string;
+      role: 'booking';
+      intent: BookingIntent;
+      /** 'book': the car, from the reply's cards. */
+      car?: Car;
+      /** The booking the customer picked (carried into a follow-up panel). */
+      selectedBookingId?: string;
+      status: BookingPanelStatus;
+    };
 
 export type ChatErrorKind =
   'network' | 'timeout' | 'rate-limit' | 'unauthorized' | 'server' | 'empty';

@@ -18,7 +18,7 @@ import {useExploreDetail} from './hooks/useExploreDetail';
 import {useFirstVisitGuide} from './hooks/useFirstVisitGuide';
 import {useRizzChat} from './hooks/useRizzChat';
 import {useTestDriveBooking} from './hooks/useTestDriveBooking';
-import type {CarCityFilter, CarSortOption} from './types/car';
+import type {Car, CarCityFilter, CarSortOption} from './types/car';
 import {BOTTOM_NAV_TABS, type BottomNavTab} from './types/explore';
 import type {TestDriveNotification} from './types/notification';
 import {initialsFor} from './utils/authValidation';
@@ -43,6 +43,13 @@ export default function App() {
     isExploreHomeCalm: activeTab === 'explore' && !exploreDetail.isOpen && !auth.isLoginOpen,
     isSignedIn: auth.user !== null,
   });
+
+  // In the chat, guests sign in inside the conversation, then the booking sheet opens.
+  const bookFromChat = (car: Car) => {
+    if (car.stock_status !== 'available') return;
+    if (auth.user) booking.bookTestDrive(car);
+    else rizzChat.startBookingFlow({type: 'book', carId: car.id}, car);
+  };
 
   const handleTabPress = (tab: BottomNavTab) => {
     if (tab === activeTab) {
@@ -89,7 +96,10 @@ export default function App() {
               isReplying={rizzChat.isReplying}
               onSendMessage={rizzChat.sendMessage}
               onRetry={rizzChat.retry}
-              onBookTestDrive={booking.bookTestDrive}
+              onBookTestDrive={bookFromChat}
+              onOpenBookingSheet={booking.bookTestDrive}
+              onSelectBooking={rizzChat.selectBookingInPanel}
+              onFinishBookingPanel={rizzChat.finishBookingPanel}
               onShowMessage={showToast}
             />,
           ]}

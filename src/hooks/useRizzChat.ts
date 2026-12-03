@@ -1,8 +1,16 @@
 import {useCallback, useRef, useState} from 'react';
 import {sendChatMessage} from '../api/chat';
 import {toHistory} from '../services/chatService';
-import type {ChatMessage, ChatReply, ChatTurn} from '../types/chat';
+import type {Car} from '../types/car';
+import type {
+  BookingIntent,
+  BookingPanelStatus,
+  ChatMessage,
+  ChatReply,
+  ChatTurn,
+} from '../types/chat';
 import {userMessage} from '../types/errors';
+import {withBookingPanel} from '../utils/chatBooking';
 import {useLatestRef} from './useLatestRef';
 
 export type {ChatMessage};
@@ -29,17 +37,22 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
       setIsReplying(true);
       try {
         const reply = await sendReply(question, history);
-        setMessages((current) => [
-          ...current,
-          {
-            id: nextMessageId(),
-            role: 'assistant',
-            text: reply.text,
-            ...(reply.intro ? {intro: reply.intro, followUp: reply.followUp ?? ''} : {}),
-            cars: reply.cars,
-            citations: reply.citations,
-          },
-        ]);
+        setMessages((current) => {
+          const next: ChatMessage[] = reply.text
+            ? [
+                ...current,
+                {
+                  id: nextMessageId(),
+                  role: 'assistant',
+                  text: reply.text,
+                  ...(reply.intro ? {intro: reply.intro, followUp: reply.followUp ?? ''} : {}),
+                  cars: reply.cars,
+                  citations: reply.citations,
+                },
+              ]
+            : current;
+          return withPanelFor(next, reply.bookingIntent, reply.cars);
+        });
       } catch (caught) {
         const text = userMessage(caught, "Couldn't reach Rizz AI. Please try again.");
         setMessages((current) => [
@@ -84,5 +97,59 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
     [ask, messagesRef],
   );
 
-  return {messages, isReplying, sendMessage, retry};
+  /** Opens the booking panel without asking Rizz (e.g. a guest taps Book Test Drive). */
+  const startBookingFlow = useCallback((intent: BookingIntent, car?: Car) => {
+    setMessages((current) => withPanelFor(current, intent, car ? [car] : []));
+  }, []);
+
+  /** Remembers which booking the customer picked in a panel. */
+  const selectBookingInPanel = useCallback((panelId: string, bookingId: string | undefined) => {
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === panelId && message.role === 'booking'
+          ? {...message, selectedBookingId: bookingId}
+          : message,
+      ),
+    );
+  }, []);
+
+  /**
+   * Closes a panel. With a note (e.g. "Done. Your Creta test drive is now
+   * on …"), Rizz says it in the conversation, so it is also in the history.
+   */
+  const finishBookingPanel = useCallback(
+    (panelId: string, note?: string, status: Exclude<BookingPanelStatus, 'open'> = 'done') => {
+      setMessages((current) => [
+        ...current.map((message) =>
+          message.id === panelId && message.role === 'booking' ? {...message, status} : message,
+        ),
+        ...(note
+          ? [{id: nextMessageId(), role: 'assistant' as const, text: note, cars: [], citations: []}]
+          : []),
+      ]);
+    },
+    [],
+  );
+
+  return {
+    messages,
+    isReplying,
+    sendMessage,
+    retry,
+    startBookingFlow,
+    selectBookingInPanel,
+    finishBookingPanel,
+  };
+}
+
+/** Adds a booking panel for the reply's intent ('book' needs its car among the cards). */
+function withPanelFor(
+  messages: ChatMessage[],
+  intent: BookingIntent | undefined,
+  cars: readonly Car[],
+): ChatMessage[] {
+  if (!intent) return messages;
+  const car = intent.type === 'book' ? cars.find((item) => item.id === intent.carId) : undefined;
+  if (intent.type === 'book' && !car) return messages;
+  return withBookingPanel(messages, {id: nextMessageId(), intent, ...(car ? {car} : {})});
 }

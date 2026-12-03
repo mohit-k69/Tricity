@@ -1,7 +1,9 @@
 import {useLayoutEffect, useRef} from 'react';
 import type {ChatMessage} from '../../hooks/useRizzChat';
 import type {Car} from '../../types/car';
+import {activeBookingPanelId} from '../../utils/chatBooking';
 import {AssistantMessage} from './AssistantMessage';
+import {ChatBookingPanel} from './ChatBookingPanel';
 import {ChatComposer} from './ChatComposer';
 import {ChatEmptyState} from './ChatEmptyState';
 import {ChatErrorMessage} from './ChatErrorMessage';
@@ -13,8 +15,12 @@ interface RizzAiScreenProps {
   onSendMessage: (text: string) => void;
   /** Asks a failed question again (by the error message's id). */
   onRetry: (errorId: string) => void;
-  /** Same handler as the Explore cards (gated by requireAuth). */
+  /** Car cards' Book Test Drive (guests are signed in inside the chat first). */
   onBookTestDrive: (car: Car) => void;
+  /** Opens the booking sheet for a signed-in customer. */
+  onOpenBookingSheet: (car: Car) => void;
+  onSelectBooking: (panelId: string, bookingId: string | undefined) => void;
+  onFinishBookingPanel: (panelId: string, note?: string, status?: 'done' | 'closed') => void;
   onShowMessage: (text: string) => void;
 }
 
@@ -24,9 +30,17 @@ export function RizzAiScreen({
   onSendMessage,
   onRetry,
   onBookTestDrive,
+  onOpenBookingSheet,
+  onSelectBooking,
+  onFinishBookingPanel,
   onShowMessage,
 }: RizzAiScreenProps) {
   const hasMessages = messages.length > 0;
+  const activePanelId = activeBookingPanelId(messages);
+  // Closed and finished panels leave nothing behind (their outcome is a Rizz message).
+  const shown = messages.filter(
+    (message) => message.role !== 'booking' || message.id === activePanelId,
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Keep the newest message in view as the conversation grows.
@@ -36,7 +50,7 @@ export function RizzAiScreen({
       return;
     }
     scroller.scrollTo({top: scroller.scrollHeight, behavior: 'smooth'});
-  }, [messages.length, isReplying, hasMessages]);
+  }, [shown.length, isReplying, hasMessages]);
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -50,9 +64,16 @@ export function RizzAiScreen({
       >
         {hasMessages ? (
           <ol aria-label="Conversation" className="flex flex-col gap-5">
-            {messages.map((message) => (
+            {shown.map((message) => (
               <li key={message.id} className="animate-fade-up">
-                {message.role === 'user' ? (
+                {message.role === 'booking' ? (
+                  <ChatBookingPanel
+                    panel={message}
+                    onSelectBooking={(bookingId) => onSelectBooking(message.id, bookingId)}
+                    onFinish={(note, status) => onFinishBookingPanel(message.id, note, status)}
+                    onBookCar={onOpenBookingSheet}
+                  />
+                ) : message.role === 'user' ? (
                   <UserBubble text={message.text} />
                 ) : message.role === 'assistant' ? (
                   <AssistantMessage

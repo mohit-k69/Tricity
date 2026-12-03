@@ -13,6 +13,7 @@ export const MAX_DAYS_AHEAD = 60;
 export const isShowroomCity = (value: unknown): value is ShowroomCity =>
   (SHOWROOM_CITIES as readonly unknown[]).includes(value);
 
+/** Customers can keep or cancel a booking; 'completed' is set by staff. */
 const isStatus = (value: unknown): value is BookingStatus =>
   value === 'confirmed' || value === 'cancelled';
 
