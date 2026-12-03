@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
+  dbDateAfter,
+  fromDbDate,
   isDbDate,
   toDbDate,
   validateBookingUpdates,
@@ -52,4 +54,15 @@ test('updates keep only editable fields and reject bad values', () => {
   });
   assert.throws(() => validateBookingUpdates({status: 'done' as any}), /status/);
   assert.throws(() => validateBookingUpdates({}), /Nothing/);
+});
+
+test('fromDbDate reads YYYY-MM-DD as a local day; dbDateAfter counts local days', () => {
+  const date = fromDbDate('2026-12-20')!;
+  assert.equal(date.getFullYear(), 2026);
+  assert.equal(date.getMonth(), 11);
+  assert.equal(date.getDate(), 20);
+  assert.equal(fromDbDate('2026-02-30'), null);
+  assert.equal(fromDbDate(''), null);
+  assert.equal(dbDateAfter(new Date(2026, 11, 31, 23, 30), 1), '2027-01-01');
+  assert.equal(dbDateAfter(new Date(2026, 1, 27), 2), '2026-03-01');
 });

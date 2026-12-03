@@ -1,10 +1,8 @@
 import {useLayoutEffect, useRef, type RefObject} from 'react';
-import {SAMPLE_VEHICLES_BY_CITY} from '../data/sampleVehicles';
 import {useScrolled} from '../hooks/useScrolled';
 import {type LocationFilter} from '../types/explore';
 import type {TestDriveNotification} from '../types/notification';
-import type {VehicleCity} from '../types/vehicle';
-import type {VehicleSortOption} from '../utils/sortVehicles';
+import type {Car, CarCity, CarSortOption} from '../types/car';
 import {CityListingsScreen} from './CityListingsScreen';
 import {ExploreTopBar} from './ExploreTopBar';
 import {LocationCarSection} from './LocationCarSection';
@@ -14,16 +12,16 @@ import {SlideStack} from './SlideStack';
 import {VehicleList} from './VehicleList';
 
 export type ExploreDetail =
-  | {kind: 'city'; city: VehicleCity}
+  | {kind: 'city'; city: CarCity}
   | {kind: 'notifications'};
 
-const LOCATION_SECTIONS: readonly {city: VehicleCity; title: string}[] = [
+const LOCATION_SECTIONS: readonly {city: CarCity; title: string}[] = [
   {city: 'Chandigarh', title: 'Cars in Chandigarh'},
   {city: 'Panchkula', title: 'Cars in Panchkula'},
   {city: 'Mohali', title: 'Cars in Mohali'},
 ] as const;
 
-const titleForCity = (city: VehicleCity) =>
+const titleForCity = (city: CarCity) =>
   LOCATION_SECTIONS.find((section) => section.city === city)?.title ??
   `Cars in ${city}`;
 
@@ -40,8 +38,10 @@ interface ExploreScreenProps {
   onProfilePress: () => void;
   profileInitials: string | null;
   /** One sort choice shared by every list (city page and single-city Explore). */
-  listSort: VehicleSortOption;
-  onListSortChange: (sort: VehicleSortOption) => void;
+  listSort: CarSortOption;
+  onListSortChange: (sort: CarSortOption) => void;
+  /** Called by every card's "Book Test Drive" button. */
+  onBookTestDrive: (car: Car) => void;
 }
 
 export function ExploreScreen({
@@ -57,11 +57,12 @@ export function ExploreScreen({
   profileInitials,
   listSort,
   onListSortChange,
+  onBookTestDrive,
 }: ExploreScreenProps) {
   const {isScrolled, onScroll} = useScrolled();
   const detailScrollRef = useRef<HTMLDivElement>(null);
   // Preserve each city carousel's sideways offset across location filter changes.
-  const carouselScrollPositionsRef = useRef<Record<VehicleCity, number>>({
+  const carouselScrollPositionsRef = useRef<Record<CarCity, number>>({
     Chandigarh: 0,
     Panchkula: 0,
     Mohali: 0,
@@ -118,8 +119,9 @@ export function ExploreScreen({
             {LOCATION_SECTIONS.map(({city, title}) => (
               <LocationCarSection
                 key={city}
+                city={city}
                 title={title}
-                vehicles={SAMPLE_VEHICLES_BY_CITY[city]}
+                onBookTestDrive={onBookTestDrive}
                 onSeeAll={() => onOpenDetail({kind: 'city', city})}
                 savedScrollLeft={carouselScrollPositionsRef.current[city]}
                 onScrollPositionChange={(scrollLeft) => {
@@ -132,10 +134,12 @@ export function ExploreScreen({
           // One city chosen: show its full inventory as a sortable list.
           <div className="pt-2">
             <VehicleList
-              vehicles={SAMPLE_VEHICLES_BY_CITY[selectedLocation]}
+              key={selectedLocation}
+              city={selectedLocation}
               placeName={selectedLocation}
               sort={listSort}
               onSortChange={onListSortChange}
+              onBookTestDrive={onBookTestDrive}
             />
           </div>
         )}
@@ -148,10 +152,10 @@ export function ExploreScreen({
       <CityListingsScreen
         ref={detailScrollRef}
         title={titleForCity(detail.city)}
-        placeName={detail.city}
-        vehicles={SAMPLE_VEHICLES_BY_CITY[detail.city]}
+        city={detail.city}
         sort={listSort}
         onSortChange={onListSortChange}
+        onBookTestDrive={onBookTestDrive}
         onBack={onCloseDetail}
       />
     ) : detail?.kind === 'notifications' ? (

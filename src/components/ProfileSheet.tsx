@@ -1,4 +1,4 @@
-import {ArrowLeft, Check, CircleCheck, Eye, EyeOff, Loader2, LogOut, Mail, Trash2} from 'lucide-react';
+import {ArrowLeft, CalendarDays, Check, ChevronRight, CircleCheck, Eye, EyeOff, Loader2, LogOut, Mail, Trash2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import type {AuthState} from '../context/AuthContext';
 import {AuthError, type AuthResult} from '../types/auth';
@@ -12,6 +12,7 @@ import {
   validatePassword,
 } from '../utils/authValidation';
 import {BottomSheet} from './BottomSheet';
+import {MyBookingsView} from './MyBookingsView';
 
 type ShowMessage = (text: string, tone?: 'success') => void;
 
@@ -31,8 +32,8 @@ function messageFor(error: unknown): string {
 }
 
 /**
- * Profile entry point. Guests sign in or sign up in one flow (Google, or
- * email then password); signed-in users see their name, email and sign out.
+ * Profile entry point. Guests sign in or sign up in one flow (email, then
+ * password); signed-in users see their name, email, bookings and sign out.
  */
 export function ProfileSheet({isOpen, onClose, auth, onShowMessage}: ProfileSheetProps) {
   // Set right after an email sign-up so the profile view invites a name.
@@ -87,12 +88,11 @@ function GuestView({
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<'google' | 'email' | null>(null);
+  const [pending, setPending] = useState<'email' | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  // Focus follows the step, but not on first open: popping the keyboard
-  // straight away would hide the Google option before they've chosen.
+  // Focus follows the step (the sheet itself focuses the email field on open).
   const isFirstStepRenderRef = useRef(true);
   useEffect(() => {
     if (isFirstStepRenderRef.current) {
@@ -103,18 +103,6 @@ function GuestView({
   }, [step]);
 
   const isBusy = pending !== null;
-
-  const handleGoogle = async () => {
-    setError(null);
-    setPending('google');
-    try {
-      onAuthenticated(await auth.continueWithGoogle());
-    } catch (caught) {
-      setError(messageFor(caught));
-    } finally {
-      setPending(null);
-    }
-  };
 
   const handleEmailSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -235,27 +223,7 @@ function GuestView({
         Book test drives and keep your details in one place.
       </p>
 
-      <button
-        type="button"
-        onClick={handleGoogle}
-        disabled={isBusy}
-        className="mt-5 flex h-[52px] w-full items-center justify-center gap-3 rounded-2xl border border-border-subtle bg-white text-[15px] font-semibold text-ink-primary transition-all duration-150 hover:border-[#b0b0b0] hover:bg-[#fafafa] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
-      >
-        {pending === 'google' ? (
-          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-        ) : (
-          <GoogleLogo />
-        )}
-        Continue with Google
-      </button>
-
-      <div className="my-5 flex items-center gap-3" aria-hidden="true">
-        <span className="h-px flex-1 bg-border-hairline" />
-        <span className="text-[12.5px] font-medium text-ink-secondary">or</span>
-        <span className="h-px flex-1 bg-border-hairline" />
-      </div>
-
-      <form onSubmit={handleEmailSubmit} noValidate>
+      <form onSubmit={handleEmailSubmit} noValidate className="mt-5">
         <label htmlFor="profile-email" className="block text-[13px] font-semibold text-ink-primary">
           Email
         </label>
@@ -315,6 +283,8 @@ function SignedInView({
   const [pending, setPending] = useState<'save' | 'sign-out' | 'delete' | null>(null);
   const [showSaved, setShowSaved] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isViewingBookings, setIsViewingBookings] = useState(false);
+  const bookingsButtonRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const cancelDeleteRef = useRef<HTMLButtonElement>(null);
 
@@ -389,6 +359,19 @@ function SignedInView({
       setPending(null);
     }
   };
+
+  if (isViewingBookings) {
+    return (
+      <MyBookingsView
+        titleId={TITLE_ID}
+        onBack={() => {
+          setIsViewingBookings(false);
+          // Return focus to the row that opened the list.
+          window.requestAnimationFrame(() => bookingsButtonRef.current?.focus({preventScroll: true}));
+        }}
+      />
+    );
+  }
 
   if (isConfirmingDelete) {
     return (
@@ -526,10 +509,25 @@ function SignedInView({
       </div>
 
       <button
+        ref={bookingsButtonRef}
+        type="button"
+        onClick={() => {
+          setError(null);
+          setIsViewingBookings(true);
+        }}
+        disabled={isBusy}
+        className="mt-6 flex h-[56px] w-full items-center gap-3 rounded-2xl border border-border-subtle bg-white px-4 text-left transition-all duration-150 hover:border-[#b0b0b0] hover:bg-[#fafafa] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+      >
+        <CalendarDays className="h-[18px] w-[18px] shrink-0 text-ink-secondary" strokeWidth={2} aria-hidden="true" />
+        <span className="flex-1 text-[15px] font-semibold text-ink-primary">My bookings</span>
+        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-secondary" strokeWidth={2} aria-hidden="true" />
+      </button>
+
+      <button
         type="button"
         onClick={handleSignOut}
         disabled={isBusy}
-        className="mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-white text-[15px] font-semibold text-[#c13515] transition-all duration-150 hover:border-[#c13515]/40 hover:bg-[#c13515]/[0.04] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c13515]/30"
+        className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-white text-[15px] font-semibold text-[#c13515] transition-all duration-150 hover:border-[#c13515]/40 hover:bg-[#c13515]/[0.04] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c13515]/30"
       >
         {pending === 'sign-out' ? (
           <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
@@ -586,16 +584,5 @@ function PrimaryButton({
       {isBusy ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : null}
       {children}
     </button>
-  );
-}
-
-function GoogleLogo() {
-  return (
-    <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-    </svg>
   );
 }

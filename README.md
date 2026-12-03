@@ -3,18 +3,20 @@
 Mobile-first web app for buying a car in the Tricity (Chandigarh, Panchkula and Mohali), built to showcase **Rizz AI**, a RAG assistant. Two tabs: **Explore** (browse listings) and **Rizz AI** (ask about cars and dealer policies).
 
 ## Features
-- **Explore**: notifications (left) and profile (right) buttons, location filter pills. "All" shows one carousel per city; picking a city shows its full inventory as a sortable list. Tapping a city's heading or arrow opens the same list as its own page; the back arrow (or the phone's back gesture) returns.
-- **Sort**: Recommended (demand first), price low→high / high→low, lowest km, newest first. The choice is remembered across cities for the session.
-- **Profile**: the top-right button opens a bottom sheet. Guests get "Continue with Google" or "Continue with email". The email + password step both signs in and signs up: a known email signs in (password must match), a new email creates the account. Signed-in users see Name (editable), Email and Sign out; the button shows their initials.
+- **Explore**: live inventory from Supabase `public.cars`. Notifications (left) and profile (right) buttons, location filter pills. "All" shows one carousel per city (its 10 newest cars); picking a city shows its full inventory as a sortable, paginated list (12 per page). Tapping a city's heading or arrow opens the same list as its own page; the back arrow (or the phone's back gesture) returns. Loading skeletons, an error state with "Try again", and an empty state.
+- **Cards**: photo (`image_url`, lazy-loaded, grey placeholder when missing or broken), price as `₹14.52 Lakh` (full `₹14,52,000` on hover), efficiency (`km` range for EV, `km/kg` for CNG, `kmpl` otherwise), and a **Book Test Drive** button (muted and disabled for reserved / sold cars, which also get a badge).
+- **Sort**: Recently added (default), price low→high / high→low, year newest first. Sorting, city filtering and paging all run in Postgres. The choice is remembered across cities for the session.
+- **Profile**: the top-right button opens a bottom sheet. Guests continue with email: the email + password step both signs in and signs up (a known email signs in, a new email creates the account). Signed-in users see Name (editable), Email, **My bookings**, Sign out and Delete account; the button shows their initials.
+- **Test drives**: "Book Test Drive" asks guests to sign in first, then opens the booking form (name prefilled, phone, showroom city defaulting to the car's city, preferred date). **My bookings** (in Profile) lists each booking with car, date, showroom and status, and lets the user reschedule or cancel.
 - **Notifications**: test-drive updates only (booked, rescheduled, cancelled). Empty until bookings are connected.
 - **Demand tags**: "Most searched" / "Most booked" on a few listings (sample values; meant to come from real search and booking counts).
 - **Rizz AI**: chat assistant with suggestions and voice input (Web Speech API: Chrome, Edge and Safari; not Firefox). Replies currently come from a local rule-based responder (`src/utils/rizzReplies.ts`), not a real AI model.
 - **First-visit guide**: about 1.5s after a first visit, a light blur covers the app except the Rizz AI tab, with a hand pointing to it. Shown once; returning or signed-in users never see it.
 - **Motion**: screens slide side by side like pages (`SlideStack`), both between tabs and into city lists / notifications. Respects "reduce motion".
 
-Auth goes through the `AuthService` interface in `src/services/authService.ts`. The current implementation is a **local development stand-in** (accounts in this browser's localStorage, not secure); replace `authService` with the backend implementation when it's ready.
+Auth is Supabase Auth (email + password) via `src/services/authService.ts` and `src/context/AuthContext.tsx`.
 
-Vehicle data is currently a local sample set in `src/data/sampleVehicles.ts` (year, km and owner values are placeholders until the real inventory is connected).
+Inventory is read with React Query (`src/hooks/useCars.ts` → `src/api/cars.ts` → `src/services/carsService.ts`): 30s stale time and refetch on tab focus, so cars added, repriced or marked reserved / sold in Supabase show up on reload or when the tab regains focus. The browser selects only the columns in `CAR_COLUMNS` (`src/types/car.ts`), never `*`, `embedding`, `content_hash` or `owner_reviews`. Bookings go through `src/api/bookings.ts`. Rizz AI still uses the local sample set in `src/data/sampleVehicles.ts` until it is wired to the backend.
 
 ## Develop
 Requires Node 22.18+.

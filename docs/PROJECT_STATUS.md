@@ -2,6 +2,25 @@
 
 _Last updated: 3 Dec 2026, end of the frontend phase._
 
+## Update: live inventory and test-drive bookings
+
+- **Explore runs on live `public.cars`** (React Query; `staleTime` 30s,
+  refetch on tab focus). Only the 19 columns in `CAR_COLUMNS` are fetched;
+  `embedding`, `content_hash` and `owner_reviews` never reach the browser.
+  City filter, sort and `.range()` paging run in Postgres (`count: 'exact'`).
+  Sort options are now Recently added / Price ↑ / Price ↓ / Year newest
+  (km and demand sorts were dropped: the table has no such columns).
+- **Cards** show the photo (lazy, placeholder fallback), `₹x.xx Lakh` price,
+  efficiency (km / km/kg / kmpl by fuel) and a Book Test Drive button
+  (disabled for reserved / sold).
+- **"Continue with Google" is hidden**; email + password only.
+- **Booking UI**: Book Test Drive → sign in if needed → booking sheet →
+  `createBooking()`. Profile → **My bookings** → reschedule
+  (`updateBooking`) or cancel (`deleteBooking`).
+- Still on sample data: **Rizz AI** (next step: wire the real chatbot).
+
+The sections below describe the earlier frontend phase.
+
 ## What this is
 
 **Tricity Auto** is a mobile-first web app for buying a used car in the Tricity

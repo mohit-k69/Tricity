@@ -4,6 +4,7 @@
  */
 
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {BookTestDriveSheet} from './components/BookTestDriveSheet';
 import {BottomNav} from './components/BottomNav';
 import {ExploreScreen, type ExploreDetail} from './components/ExploreScreen';
 import {MobileContainer} from './components/MobileContainer';
@@ -14,14 +15,20 @@ import {Toast, useToast} from './components/Toast';
 import {RizzGuide} from './components/RizzGuide';
 import {useAuth} from './context/AuthContext';
 import {useRizzChat} from './hooks/useRizzChat';
+import type {Car, CarSortOption} from './types/car';
 import {BOTTOM_NAV_TABS, type BottomNavTab, type LocationFilter} from './types/explore';
 import type {TestDriveNotification} from './types/notification';
 import {initialsFor} from './utils/authValidation';
 import {isFirstVisit, markGuideSeen} from './utils/firstVisitGuide';
-import type {VehicleSortOption} from './utils/sortVehicles';
 
 /** Test-drive updates will come from the bookings backend; empty until then. */
 const NO_NOTIFICATIONS: readonly TestDriveNotification[] = [];
+
+/**
+ * Pause between the login sheet closing and the booking sheet opening, so the
+ * first sheet has slid away and dropped its history entry.
+ */
+const SHEET_HANDOFF_MS = 320;
 
 /** Delay before the first-visit guide appears, so the app is seen first. */
 const GUIDE_DELAY_MS = 1500;
@@ -41,7 +48,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<BottomNavTab>('explore');
   const [selectedLocation, setSelectedLocation] = useState<LocationFilter>('All');
   // Remembered across cities for the session: a buyer sorting by price usually wants it everywhere.
-  const [listSort, setListSort] = useState<VehicleSortOption>('recommended');
+  const [listSort, setListSort] = useState<CarSortOption>('latest');
 
   // Screen pushed on top of Explore (a city's full list, or notifications).
   // `exploreDetail` is kept after closing so it stays drawn while sliding away.
@@ -52,6 +59,48 @@ export default function App() {
   const rizzChat = useRizzChat();
   const {toast, showToast} = useToast();
   const auth = useAuth();
+
+  // Test-drive booking. `bookingCar` is kept after closing so the sheet slides away with its content.
+  const [bookingCar, setBookingCar] = useState<Car | null>(null);
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const [bookingFormKey, setBookingFormKey] = useState(0);
+  // A car chosen while signed out: booked as soon as they finish signing in.
+  const [carAwaitingSignIn, setCarAwaitingSignIn] = useState<Car | null>(null);
+
+  const openBooking = useCallback((car: Car) => {
+    setBookingCar(car);
+    setBookingFormKey((key) => key + 1);
+    setIsBookingOpen(true);
+  }, []);
+
+  const handleBookTestDrive = (car: Car) => {
+    if (car.stock_status !== 'available') return;
+    if (!auth.requireAuth()) {
+      setCarAwaitingSignIn(car);
+      return;
+    }
+    openBooking(car);
+  };
+
+  useEffect(() => {
+    if (!carAwaitingSignIn || auth.isLoginOpen) return;
+    if (!auth.user) {
+      // Closed the login sheet without signing in.
+      setCarAwaitingSignIn(null);
+      return;
+    }
+    const car = carAwaitingSignIn;
+    const timeout = window.setTimeout(() => {
+      setCarAwaitingSignIn(null);
+      openBooking(car);
+    }, SHEET_HANDOFF_MS);
+    return () => window.clearTimeout(timeout);
+  }, [carAwaitingSignIn, auth.isLoginOpen, auth.user, openBooking]);
+
+  // Signing out (or deleting the account) closes any open booking form.
+  useEffect(() => {
+    if (!auth.user) setIsBookingOpen(false);
+  }, [auth.user]);
 
   // One-time guide pointing first-time visitors to Rizz AI (the RAG demo).
   const [isGuideEligible, setIsGuideEligible] = useState(() =>
@@ -146,6 +195,7 @@ export default function App() {
               }
               listSort={listSort}
               onListSortChange={setListSort}
+              onBookTestDrive={handleBookTestDrive}
             />,
             <RizzAiScreen
               key="rizz-ai"
@@ -170,6 +220,14 @@ export default function App() {
           onDismiss={finishGuide}
         />
       ) : null}
+
+      <BookTestDriveSheet
+        key={bookingFormKey}
+        car={bookingCar}
+        isOpen={isBookingOpen}
+        onClose={() => setIsBookingOpen(false)}
+        onShowMessage={showToast}
+      />
 
       <ProfileSheet
         isOpen={auth.isLoginOpen}

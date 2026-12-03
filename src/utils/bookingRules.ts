@@ -27,6 +27,18 @@ export function toDbDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Parses YYYY-MM-DD as a local calendar day (midnight on this device). Null when invalid. */
+export function fromDbDate(value: string): Date | null {
+  if (!isDbDate(value)) return null;
+  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
+  return new Date(year, month - 1, day);
+}
+
+/** The local day `days` after `from` (0 = same day), as YYYY-MM-DD. */
+export function dbDateAfter(from: Date, days: number): string {
+  return toDbDate(new Date(from.getFullYear(), from.getMonth(), from.getDate() + days));
+}
+
 /** Returns the cleaned booking, or throws a BookingError saying what to fix. */
 export function validateNewBooking(input: NewBooking): NewBooking {
   const car_id = input.car_id?.trim();

@@ -1,24 +1,22 @@
 import {forwardRef} from 'react';
 import {useScrolled} from '../hooks/useScrolled';
-import type {VehicleListing} from '../types/vehicle';
-import type {VehicleSortOption} from '../utils/sortVehicles';
+import type {Car, CarCity, CarSortOption} from '../types/car';
 import {BackHeader} from './BackHeader';
 import {VehicleList} from './VehicleList';
 
 interface CityListingsScreenProps {
   title: string;
-  /** City name for the empty state, e.g. "Panchkula". */
-  placeName: string;
-  vehicles: readonly VehicleListing[];
-  sort: VehicleSortOption;
-  onSortChange: (sort: VehicleSortOption) => void;
+  city: CarCity;
+  sort: CarSortOption;
+  onSortChange: (sort: CarSortOption) => void;
+  onBookTestDrive: (car: Car) => void;
   onBack: () => void;
 }
 
 /** Every listing for one city, as a single sortable vertical list. */
 export const CityListingsScreen = forwardRef<HTMLDivElement, CityListingsScreenProps>(
   function CityListingsScreen(
-    {title, placeName, vehicles, sort, onSortChange, onBack},
+    {title, city, sort, onSortChange, onBookTestDrive, onBack},
     scrollRef,
   ) {
     const {isScrolled, onScroll} = useScrolled();
@@ -37,10 +35,12 @@ export const CityListingsScreen = forwardRef<HTMLDivElement, CityListingsScreenP
         />
         <main aria-label={title} className="pb-8 pt-1">
           <VehicleList
-            vehicles={vehicles}
-            placeName={placeName}
+            key={city}
+            city={city}
+            placeName={city}
             sort={sort}
             onSortChange={onSortChange}
+            onBookTestDrive={onBookTestDrive}
           />
         </main>
       </div>

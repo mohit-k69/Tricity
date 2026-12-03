@@ -1,12 +1,13 @@
 import {Check} from 'lucide-react';
 import {useRef} from 'react';
-import {VEHICLE_SORT_OPTIONS, type VehicleSortOption} from '../utils/sortVehicles';
+import type {CarSortOption} from '../types/car';
+import {CAR_SORT_OPTIONS} from '../utils/carFormat';
 import {BottomSheet} from './BottomSheet';
 
 interface SortSheetProps {
   isOpen: boolean;
-  value: VehicleSortOption;
-  onSelect: (value: VehicleSortOption) => void;
+  value: CarSortOption;
+  onSelect: (value: CarSortOption) => void;
   onClose: () => void;
 }
 
@@ -28,7 +29,7 @@ export function SortSheet({isOpen, value, onSelect, onClose}: SortSheetProps) {
         Sort by
       </h2>
       <div role="radiogroup" aria-labelledby="sort-sheet-title" className="flex flex-col">
-        {VEHICLE_SORT_OPTIONS.map((option) => {
+        {CAR_SORT_OPTIONS.map((option) => {
           const isSelected = option.value === value;
           return (
             <button
