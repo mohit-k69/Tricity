@@ -1,56 +1,91 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createLocalAuthService} from '../src/services/authService.ts';
+import {createAuthService, type AuthClient} from '../src/services/authService.ts';
 import {initialsFor, isValidEmail, normalizeName, validatePassword} from '../src/utils/authValidation.ts';
 
-const service = () => createLocalAuthService({storage: null, delayMs: 0});
+type Reply = {data: any; error: any};
+const ok = (user: any, withSession = true): Reply => ({
+  data: {user, session: withSession ? {user} : null},
+  error: null,
+});
+const fail = (error: any): Reply => ({data: {user: null, session: null}, error});
 
-test('first email+password creates the account and signs in', async () => {
-  const auth = service();
-  const result = await auth.continueWithEmail('  Asha@Example.com ', 'secret123');
-  assert.equal(result.isNewAccount, true);
+const USER = {id: 'u1', email: 'asha@example.com', user_metadata: {}, app_metadata: {provider: 'email'}, identities: [{}]};
+const INVALID = {code: 'invalid_credentials', message: 'Invalid login credentials', status: 400};
+
+function fakeClient(replies: {signIn: Reply; signUp?: Reply; updateUser?: Reply; signOut?: any}) {
+  const calls: string[] = [];
+  const client = {
+    auth: {
+      signInWithPassword: async (c: any) => (calls.push(`signIn:${c.email}`), replies.signIn),
+      signUp: async (c: any) => (calls.push(`signUp:${c.email}`), replies.signUp ?? fail(null)),
+      updateUser: async (c: any) => (calls.push(`update:${c.data.name}`), replies.updateUser ?? fail(null)),
+      signOut: async () => replies.signOut ?? {error: null},
+    },
+  } as unknown as AuthClient;
+  return {calls, auth: createAuthService(client)};
+}
+
+test('existing account + right password signs in without creating anything', async () => {
+  const {calls, auth} = fakeClient({signIn: ok(USER)});
+  const result = await auth.signInOrSignUp('  Asha@Example.com ', 'secret1');
+  assert.equal(result.isNewAccount, false);
   assert.equal(result.user.email, 'asha@example.com');
-  assert.deepEqual(await auth.getCurrentUser(), result.user);
+  assert.deepEqual(calls, ['signIn:asha@example.com']);
 });
 
-test('same email + right password signs in; wrong password is rejected', async () => {
-  const auth = service();
-  await auth.continueWithEmail('asha@example.com', 'secret123');
-  await auth.signOut();
-  assert.equal(await auth.getCurrentUser(), null);
-
-  const again = await auth.continueWithEmail('ASHA@example.com', 'secret123');
-  assert.equal(again.isNewAccount, false);
-
-  await auth.signOut();
-  await assert.rejects(auth.continueWithEmail('asha@example.com', 'wrongpass1'), {code: 'wrong-password'});
-  assert.equal(await auth.getCurrentUser(), null);
+test('invalid credentials falls through to sign-up and logs the new user in', async () => {
+  const {calls, auth} = fakeClient({signIn: fail(INVALID), signUp: ok(USER)});
+  const result = await auth.signInOrSignUp('asha@example.com', 'secret1');
+  assert.equal(result.isNewAccount, true);
+  assert.deepEqual(calls, ['signIn:asha@example.com', 'signUp:asha@example.com']);
 });
 
-test('validation errors', async () => {
-  const auth = service();
-  await assert.rejects(auth.continueWithEmail('not-an-email', 'secret123'), {code: 'invalid-email'});
-  await assert.rejects(auth.continueWithEmail('a@b.co', 'short'), {code: 'weak-password'});
+test('"User already registered" means wrong password for an existing account', async () => {
+  const {auth} = fakeClient({
+    signIn: fail(INVALID),
+    signUp: fail({code: 'user_already_exists', message: 'User already registered', status: 422}),
+  });
+  await assert.rejects(auth.signInOrSignUp('asha@example.com', 'secret1'), {
+    code: 'wrong-password',
+    message: 'Incorrect password for this account. Please try again.',
+  });
 });
 
-test('google account: create, reuse, and email/password is redirected to Google', async () => {
-  const auth = service();
-  const first = await auth.continueWithGoogle();
-  assert.equal(first.isNewAccount, true);
-  assert.equal(first.user.provider, 'google');
-  await auth.signOut();
-  assert.equal((await auth.continueWithGoogle()).isNewAccount, false);
-  await auth.signOut();
-  await assert.rejects(auth.continueWithEmail(first.user.email, 'secret123'), {code: 'use-google'});
+test('a sign-up that returns a user with empty identities is also wrong-password', async () => {
+  const {auth} = fakeClient({signIn: fail(INVALID), signUp: ok({...USER, identities: []}, false)});
+  await assert.rejects(auth.signInOrSignUp('asha@example.com', 'secret1'), {code: 'wrong-password'});
 });
 
-test('update name requires a session and a real name', async () => {
-  const auth = service();
-  await assert.rejects(auth.updateName('Asha'), {code: 'not-signed-in'});
-  await auth.continueWithEmail('asha@example.com', 'secret123');
+test('other sign-in failures (network, rate limit) never create an account', async () => {
+  const {calls, auth} = fakeClient({signIn: fail({code: 'over_request_rate_limit', status: 429, message: 'x'})});
+  await assert.rejects(auth.signInOrSignUp('asha@example.com', 'secret1'), {code: 'unavailable'});
+  assert.deepEqual(calls, ['signIn:asha@example.com']);
+});
+
+test('sign-up without a session (email confirmation on) is reported, not treated as signed in', async () => {
+  const {auth} = fakeClient({signIn: fail(INVALID), signUp: ok(USER, false)});
+  await assert.rejects(auth.signInOrSignUp('asha@example.com', 'secret1'), {code: 'unavailable'});
+});
+
+test('validates email and 6-character password before calling Supabase', async () => {
+  const {calls, auth} = fakeClient({signIn: ok(USER)});
+  await assert.rejects(auth.signInOrSignUp('not-an-email', 'secret1'), {code: 'invalid-email'});
+  await assert.rejects(auth.signInOrSignUp('a@b.co', '12345'), {code: 'weak-password'});
+  assert.equal(calls.length, 0);
+  await auth.signInOrSignUp('a@b.co', '123456');
+  assert.equal(calls.length, 1);
+});
+
+test('update name stores it in user metadata', async () => {
+  const {calls, auth} = fakeClient({
+    signIn: ok(USER),
+    updateUser: {data: {user: {...USER, user_metadata: {name: 'Asha Verma'}}}, error: null},
+  });
   await assert.rejects(auth.updateName('   '), {code: 'invalid-name'});
-  assert.equal((await auth.updateName('  Asha   Verma ')).name, 'Asha Verma');
-  assert.equal((await auth.getCurrentUser())?.name, 'Asha Verma');
+  const updated = await auth.updateName('  Asha   Verma ');
+  assert.equal(updated.name, 'Asha Verma');
+  assert.deepEqual(calls, ['update:Asha Verma']);
 });
 
 test('validation helpers', () => {
@@ -58,7 +93,8 @@ test('validation helpers', () => {
   assert.equal(isValidEmail('asha@example'), false);
   assert.equal(isValidEmail('as ha@example.com'), false);
   assert.equal(validatePassword(''), 'Enter a password.');
-  assert.equal(validatePassword('12345678'), null);
+  assert.equal(validatePassword('12345'), 'Use at least 6 characters.');
+  assert.equal(validatePassword('123456'), null);
   assert.equal(normalizeName('x'.repeat(61)), null);
   assert.equal(initialsFor('Asha Verma', 'a@b.co'), 'AV');
   assert.equal(initialsFor('', 'asha.verma@b.co'), 'AV');

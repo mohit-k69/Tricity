@@ -12,7 +12,7 @@ import {RizzAiScreen} from './components/RizzAiScreen';
 import {SlideStack} from './components/SlideStack';
 import {Toast, useToast} from './components/Toast';
 import {RizzGuide} from './components/RizzGuide';
-import {useAuth} from './hooks/useAuth';
+import {useAuth} from './context/AuthContext';
 import {useRizzChat} from './hooks/useRizzChat';
 import {BOTTOM_NAV_TABS, type BottomNavTab, type LocationFilter} from './types/explore';
 import type {TestDriveNotification} from './types/notification';
@@ -52,7 +52,6 @@ export default function App() {
   const rizzChat = useRizzChat();
   const {toast, showToast} = useToast();
   const auth = useAuth();
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   // One-time guide pointing first-time visitors to Rizz AI (the RAG demo).
   const [isGuideEligible, setIsGuideEligible] = useState(() =>
@@ -69,7 +68,7 @@ export default function App() {
   // Show it only on the Explore home with nothing else open, after a pause.
   // Signing in or opening Rizz AI first means it's no longer needed.
   const isCalmExploreHome =
-    activeTab === 'explore' && !isExploreDetailOpen && !isProfileOpen;
+    activeTab === 'explore' && !isExploreDetailOpen && !auth.isLoginOpen;
   useEffect(() => {
     if (!isGuideEligible) return;
     if (auth.user || activeTab === 'rizz-ai') {
@@ -141,7 +140,7 @@ export default function App() {
               onOpenDetail={openExploreDetail}
               onCloseDetail={closeExploreDetail}
               notifications={NO_NOTIFICATIONS}
-              onProfilePress={() => setIsProfileOpen(true)}
+              onProfilePress={auth.openLogin}
               profileInitials={
                 auth.user ? initialsFor(auth.user.name, auth.user.email) || '?' : null
               }
@@ -173,8 +172,8 @@ export default function App() {
       ) : null}
 
       <ProfileSheet
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
+        isOpen={auth.isLoginOpen}
+        onClose={auth.closeLogin}
         auth={auth}
         onShowMessage={showToast}
       />

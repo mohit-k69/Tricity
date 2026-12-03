@@ -18,7 +18,6 @@ export type AuthErrorCode =
   | 'invalid-email'
   | 'weak-password'
   | 'wrong-password'
-  | 'use-google'
   | 'invalid-name'
   | 'not-signed-in'
   | 'unavailable';

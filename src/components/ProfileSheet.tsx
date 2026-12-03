@@ -1,6 +1,6 @@
 import {ArrowLeft, Check, CircleCheck, Eye, EyeOff, Loader2, LogOut, Mail} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
-import type {AuthState} from '../hooks/useAuth';
+import type {AuthState} from '../context/AuthContext';
 import {AuthError, type AuthResult} from '../types/auth';
 import {
   initialsFor,
@@ -137,7 +137,7 @@ function GuestView({
     setError(null);
     setPending('email');
     try {
-      onAuthenticated(await auth.continueWithEmail(email, password));
+      onAuthenticated(await auth.signInOrSignUp(email, password));
     } catch (caught) {
       setError(messageFor(caught));
       if (caught instanceof AuthError && caught.code === 'wrong-password') {

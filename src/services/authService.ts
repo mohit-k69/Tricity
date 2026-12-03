@@ -1,3 +1,4 @@
+import type {Session, SupabaseClient, User} from '@supabase/supabase-js';
 import {AuthError, type AuthResult, type AuthUser} from '../types/auth.ts';
 import {
   isValidEmail,
@@ -6,204 +7,109 @@ import {
   validatePassword,
 } from '../utils/authValidation.ts';
 
-/**
- * Everything the UI needs from authentication. The app only talks to this
- * interface, so connecting the real backend later means writing one new
- * implementation (e.g. Supabase Auth) and swapping `authService` below.
- */
+/** The slice of the Supabase client the app's auth needs (also what tests fake). */
+export type AuthClient = {auth: Pick<SupabaseClient['auth'], 'signInWithPassword' | 'signUp' | 'updateUser' | 'signOut'>};
+
 export interface AuthService {
-  getCurrentUser(): Promise<AuthUser | null>;
   /**
-   * One step for both sign-up and sign-in: signs in when the email has an
-   * account (password must match), creates the account when it doesn't.
+   * One step for both sign-up and sign-in: signs in when the credentials
+   * match, otherwise tries to create the account.
    */
-  continueWithEmail(email: string, password: string): Promise<AuthResult>;
-  continueWithGoogle(): Promise<AuthResult>;
+  signInOrSignUp(email: string, password: string): Promise<AuthResult>;
   updateName(name: string): Promise<AuthUser>;
   signOut(): Promise<void>;
 }
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-interface StoredAccount extends AuthUser {
-  /** Absent for Google accounts. */
-  passwordHash?: string;
-  salt?: string;
+/** Supabase user -> the small shape the UI uses. */
+export function toAuthUser(user: User): AuthUser {
+  const metadataName = user.user_metadata?.name;
+  return {
+    id: user.id,
+    name: typeof metadataName === 'string' ? metadataName : '',
+    email: user.email ?? '',
+    provider: user.app_metadata?.provider === 'google' ? 'google' : 'email',
+  };
 }
 
-const ACCOUNTS_KEY = 'tricity-auth-accounts-v1';
-const SESSION_KEY = 'tricity-auth-session-v1';
+const WRONG_PASSWORD_MESSAGE = 'Incorrect password for this account. Please try again.';
+const UNAVAILABLE_MESSAGE = "Couldn't reach Tricity Auto. Check your connection and try again.";
 
-/** Placeholder identity for the local Google stand-in. */
-const LOCAL_GOOGLE_ACCOUNT = {
-  name: 'Google User',
-  email: 'google.user@example.com',
-} as const;
+type ErrorLike = {code?: string; message?: string; status?: number} | null | undefined;
 
-function randomId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const isInvalidCredentials = (error: ErrorLike) =>
+  error?.code === 'invalid_credentials' || /invalid login credentials/i.test(error?.message ?? '');
+
+const isAlreadyRegistered = (error: ErrorLike) =>
+  error?.code === 'user_already_exists' || /already registered/i.test(error?.message ?? '');
+
+/** Maps any other Supabase failure to a message that is safe to show. */
+function toAuthError(error: ErrorLike): AuthError {
+  if (error?.code === 'weak_password') {
+    return new AuthError('weak-password', 'Choose a stronger password (at least 6 characters).');
+  }
+  if (error?.code === 'over_request_rate_limit' || error?.status === 429) {
+    return new AuthError('unavailable', 'Too many attempts. Please wait a moment and try again.');
+  }
+  return new AuthError('unavailable', UNAVAILABLE_MESSAGE);
 }
 
-async function hashPassword(password: string, salt: string): Promise<string> {
-  const bytes = new TextEncoder().encode(`${salt}:${password}`);
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
+export function createAuthService(client: AuthClient): AuthService {
+  const {auth} = client;
 
-const toUser = ({id, name, email, provider}: StoredAccount): AuthUser => ({
-  id,
-  name,
-  email,
-  provider,
-});
-
-/**
- * DEVELOPMENT STAND-IN, not real security: accounts live in this browser's
- * localStorage. It behaves like the real flow (create-or-sign-in, wrong
- * password, Google accounts) so the UI can be built and tested now.
- */
-export function createLocalAuthService({
-  storage,
-  delayMs = 500,
-}: {
-  storage: StorageLike | null;
-  delayMs?: number;
-}): AuthService {
-  const memory = new Map<string, string>();
-  const store: StorageLike = storage ?? {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, value) => void memory.set(key, value),
-    removeItem: (key) => void memory.delete(key),
-  };
-
-  const wait = () =>
-    delayMs > 0 ? new Promise((resolve) => setTimeout(resolve, delayMs)) : Promise.resolve();
-
-  const readAccounts = (): Record<string, StoredAccount> => {
-    try {
-      const parsed: unknown = JSON.parse(store.getItem(ACCOUNTS_KEY) ?? '{}');
-      return parsed && typeof parsed === 'object' ? (parsed as Record<string, StoredAccount>) : {};
-    } catch {
-      return {};
-    }
-  };
-
-  const writeAccounts = (accounts: Record<string, StoredAccount>) => {
-    try {
-      store.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
-    } catch {
-      throw new AuthError('unavailable', "Couldn't save your account on this device.");
-    }
-  };
-
-  const startSession = (account: StoredAccount) => {
-    try {
-      store.setItem(SESSION_KEY, account.email);
-    } catch {
-      // Session just won't survive a reload.
-    }
+  const toResult = (session: Session | null, isNewAccount: boolean): AuthResult => {
+    if (!session) throw new AuthError('unavailable', UNAVAILABLE_MESSAGE);
+    return {user: toAuthUser(session.user), isNewAccount};
   };
 
   return {
-    async getCurrentUser() {
-      const email = store.getItem(SESSION_KEY);
-      const account = email ? readAccounts()[email] : undefined;
-      return account ? toUser(account) : null;
-    },
-
-    async continueWithEmail(rawEmail, password) {
-      await wait();
+    async signInOrSignUp(rawEmail, password) {
       if (!isValidEmail(rawEmail)) {
         throw new AuthError('invalid-email', 'Enter a valid email address.');
       }
       const passwordProblem = validatePassword(password);
-      if (passwordProblem) {
-        throw new AuthError('weak-password', passwordProblem);
-      }
+      if (passwordProblem) throw new AuthError('weak-password', passwordProblem);
 
       const email = normalizeEmail(rawEmail);
-      const accounts = readAccounts();
-      const existing = accounts[email];
 
-      if (existing) {
-        if (!existing.passwordHash || !existing.salt) {
-          throw new AuthError(
-            'use-google',
-            'This email signs in with Google. Use "Continue with Google" instead.',
-          );
+      // Step A: an existing account with this password signs straight in.
+      const signIn = await auth.signInWithPassword({email, password});
+      if (!signIn.error) return toResult(signIn.data.session, false);
+      // Anything but "invalid credentials" (network, rate limit...) must not create accounts.
+      if (!isInvalidCredentials(signIn.error)) throw toAuthError(signIn.error);
+
+      // Step B: unknown email (or wrong password): try to create the account.
+      const signUp = await auth.signUp({email, password});
+      if (signUp.error) {
+        if (isAlreadyRegistered(signUp.error)) {
+          throw new AuthError('wrong-password', WRONG_PASSWORD_MESSAGE);
         }
-        if ((await hashPassword(password, existing.salt)) !== existing.passwordHash) {
-          throw new AuthError('wrong-password', "That password doesn't match this email.");
-        }
-        startSession(existing);
-        return {user: toUser(existing), isNewAccount: false};
+        throw toAuthError(signUp.error);
       }
-
-      const salt = randomId();
-      const account: StoredAccount = {
-        id: randomId(),
-        name: '',
-        email,
-        provider: 'email',
-        salt,
-        passwordHash: await hashPassword(password, salt),
-      };
-      writeAccounts({...accounts, [email]: account});
-      startSession(account);
-      return {user: toUser(account), isNewAccount: true};
-    },
-
-    async continueWithGoogle() {
-      await wait();
-      const accounts = readAccounts();
-      const email = LOCAL_GOOGLE_ACCOUNT.email;
-      const existing = accounts[email];
-      if (existing) {
-        startSession(existing);
-        return {user: toUser(existing), isNewAccount: false};
+      // An existing email can come back as a "user" with no identities instead of an error.
+      if (signUp.data.user?.identities?.length === 0) {
+        throw new AuthError('wrong-password', WRONG_PASSWORD_MESSAGE);
       }
-      const account: StoredAccount = {
-        id: randomId(),
-        name: LOCAL_GOOGLE_ACCOUNT.name,
-        email,
-        provider: 'google',
-      };
-      writeAccounts({...accounts, [email]: account});
-      startSession(account);
-      return {user: toUser(account), isNewAccount: true};
+      // No session here would mean email confirmation is on in Supabase.
+      return toResult(signUp.data.session, true);
     },
 
     async updateName(rawName) {
-      await wait();
       const name = normalizeName(rawName);
       if (!name) {
         throw new AuthError('invalid-name', 'Enter your name (up to 60 characters).');
       }
-      const email = store.getItem(SESSION_KEY);
-      const accounts = readAccounts();
-      const account = email ? accounts[email] : undefined;
-      if (!account) {
-        throw new AuthError('not-signed-in', 'Please sign in again.');
+      const {data, error} = await auth.updateUser({data: {name}});
+      if (error || !data.user) {
+        throw error?.code === 'session_not_found' || error?.status === 401
+          ? new AuthError('not-signed-in', 'Please sign in again.')
+          : new AuthError('unavailable', UNAVAILABLE_MESSAGE);
       }
-      const updated = {...account, name};
-      writeAccounts({...accounts, [account.email]: updated});
-      return toUser(updated);
+      return toAuthUser(data.user);
     },
 
     async signOut() {
-      await wait();
-      store.removeItem(SESSION_KEY);
+      const {error} = await auth.signOut();
+      if (error) throw new AuthError('unavailable', UNAVAILABLE_MESSAGE);
     },
   };
 }
-
-function browserStorage(): StorageLike | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** The app's auth. Replace with the backend implementation when it's ready. */
-export const authService: AuthService = createLocalAuthService({storage: browserStorage()});

@@ -13,7 +13,7 @@ inventory and dealer policies.
 - Deployed on Vercel. Originally generated in Google AI Studio.
 - Stack: React 19, TypeScript, Vite 8, Tailwind CSS v4, lucide-react. No backend yet.
 - Commands: `npm install`, `npm run dev` (port 3000), `npm run lint` (tsc),
-  `npm test` (Node's built-in test runner, 27 tests), `npm run build`. Node 22.18+.
+  `npm test` (Node's built-in test runner, 34 tests), `npm run build`. Node 22.18+.
 
 ## What is done (frontend, all on sample data)
 
@@ -57,10 +57,22 @@ inventory and dealer policies.
   stay on the profile to add a name.
 - **Signed in**: avatar initials, editable Name (inline "Saved"), Email
   (read-only), Sign out.
-- All auth goes through the `AuthService` interface in
-  `src/services/authService.ts`. **The current implementation is a local
-  development stand-in** (accounts in localStorage, salted SHA-256; not
-  secure). Google is simulated as a fixed "Google User" account.
+- **Auth is real Supabase Auth** (email + password, confirmation off).
+  `src/context/AuthContext.tsx` restores the session (`getSession` +
+  `onAuthStateChange`) and exposes `signInOrSignUp`, `signOut`, and
+  `requireAuth()` (opens the login modal when logged out; call it in any
+  "Book Test Drive" / "My Bookings" handler). The flow lives in
+  `src/services/authService.ts`: try sign-in; on invalid credentials try
+  sign-up; "already registered" shows "Incorrect password for this account".
+  Password minimum is 6. **"Continue with Google" is still in the UI but
+  shows "not available yet"** until Google is enabled in Supabase.
+- **Bookings API** (`src/api/bookings.ts`, table `public.bookings`):
+  `fetchMyBookings`, `createBooking`, `updateBooking`, `deleteBooking`.
+  All require a session; RLS does the real enforcement. **No booking screen
+  exists in the UI yet**, so nothing calls these.
+- Config: `.env.local` (git-ignored) needs `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...` only). The client
+  refuses to start with a secret/service_role key.
 
 ### Rizz AI tab
 - ChatGPT/Claude-style chat: empty top, "How can I help you today?",
@@ -97,7 +109,7 @@ inventory and dealer policies.
 |---|---|---|
 | Inventory | `src/data/sampleVehicles.ts` → fetch from backend; map to `VehicleListing` | Cards, lists, sort, city filter |
 | Car photos | Add an image URL field to `VehicleListing`; render it in `VehicleCard` (placeholder div today) | Card layout |
-| Auth | New `AuthService` implementation (e.g. Supabase); swap `authService` export | Profile sheet |
+| Auth | Done (Supabase), see above | Profile sheet |
 | Rizz AI | Replace `generateRizzReply()` with a call to the RAG backend (ideally streaming) | Chat, voice, result rows |
 | Notifications | Feed `TestDriveNotification[]` from the bookings table (`NO_NOTIFICATIONS` in `App.tsx`) | Inbox UI |
 

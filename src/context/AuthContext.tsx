@@ -1,0 +1,135 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {supabase} from '../lib/supabase';
+import {createAuthService, toAuthUser} from '../services/authService';
+import {AuthError, type AuthResult, type AuthUser} from '../types/auth';
+
+export interface AuthState {
+  user: AuthUser | null;
+  /** False until the saved session has been checked on start-up. */
+  isReady: boolean;
+  /** Signs in, or creates the account when the email is new. */
+  signInOrSignUp: (email: string, password: string) => Promise<AuthResult>;
+  /** The login modal's own "Continue with Google" button (not enabled yet). */
+  continueWithGoogle: () => Promise<AuthResult>;
+  updateName: (name: string) => Promise<AuthUser>;
+  signOut: () => Promise<void>;
+  isLoginOpen: boolean;
+  openLogin: () => void;
+  closeLogin: () => void;
+  /**
+   * Gate for booking actions: true when signed in; otherwise opens the
+   * login modal and returns false, e.g.
+   * `if (!auth.requireAuth()) return;` in a "Book Test Drive" handler.
+   */
+  requireAuth: () => boolean;
+}
+
+const AuthContext = createContext<AuthState | null>(null);
+
+const service = createAuthService(supabase);
+
+export function AuthProvider({children}: {children: ReactNode}) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isReady, setIsReady] = useState(false);
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+
+  useEffect(() => {
+    let isActive = true;
+
+    // Restores the session after a refresh, then keeps it in sync (sign-in/out, token refresh, other tabs).
+    supabase.auth
+      .getSession()
+      .then(({data}) => {
+        if (isActive) setUser(data.session ? toAuthUser(data.session.user) : null);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (isActive) setIsReady(true);
+      });
+
+    // Keep this callback synchronous: awaiting Supabase calls inside it can deadlock the client.
+    const {data: subscription} = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isActive) return;
+      setUser(session ? toAuthUser(session.user) : null);
+      setIsReady(true);
+    });
+
+    return () => {
+      isActive = false;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  const signInOrSignUp = useCallback(async (email: string, password: string) => {
+    const result = await service.signInOrSignUp(email, password);
+    setUser(result.user);
+    return result;
+  }, []);
+
+  const continueWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    throw new AuthError('unavailable', "Google sign-in isn't available yet. Please use your email.");
+  }, []);
+
+  const updateName = useCallback(async (name: string) => {
+    const updated = await service.updateName(name);
+    setUser(updated);
+    return updated;
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await service.signOut();
+    setUser(null);
+  }, []);
+
+  const openLogin = useCallback(() => setIsLoginOpen(true), []);
+  const closeLogin = useCallback(() => setIsLoginOpen(false), []);
+
+  const requireAuth = useCallback(() => {
+    if (user) return true;
+    setIsLoginOpen(true);
+    return false;
+  }, [user]);
+
+  const value = useMemo<AuthState>(
+    () => ({
+      user,
+      isReady,
+      signInOrSignUp,
+      continueWithGoogle,
+      updateName,
+      signOut,
+      isLoginOpen,
+      openLogin,
+      closeLogin,
+      requireAuth,
+    }),
+    [
+      user,
+      isReady,
+      signInOrSignUp,
+      continueWithGoogle,
+      updateName,
+      signOut,
+      isLoginOpen,
+      openLogin,
+      closeLogin,
+      requireAuth,
+    ],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthState {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used inside <AuthProvider>.');
+  return context;
+}

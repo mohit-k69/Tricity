@@ -1,4 +1,4 @@
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 6;
 export const MAX_NAME_LENGTH = 60;
 
 /** Trimmed, lower-cased email so "  Asha@Mail.com " and "asha@mail.com" are one account. */
