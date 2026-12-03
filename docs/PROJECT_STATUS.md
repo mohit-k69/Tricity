@@ -10,9 +10,12 @@ _Last updated: 3 Dec 2026, end of the frontend phase._
   City filter, sort and `.range()` paging run in Postgres (`count: 'exact'`).
   Sort options are now Recently added / Price ↑ / Price ↓ / Year newest
   (km and demand sorts were dropped: the table has no such columns).
-- **Cards** show the photo (lazy, placeholder fallback), `₹x.xx Lakh` price,
-  efficiency (km / km/kg / kmpl by fuel) and a Book Test Drive button
-  (disabled for reserved / sold).
+- **Cards** are decluttered to the essentials: photo (lazy, placeholder
+  fallback, reserved / sold badge), make & model + `₹x.xx Lakh`, one
+  `Year · Fuel · Transmission` line, and Book Test Drive (disabled for
+  reserved / sold). No description or spec pills on the card face.
+- City, sort and page changes re-key the list so cards fade in top to
+  bottom (`animate-card-enter`, `utils/listMotion.ts`); reduce-motion aware.
 - **"Continue with Google" is hidden**; email + password only.
 - **Booking UI**: Book Test Drive → sign in if needed → booking sheet →
   `createBooking()`. Profile → **My bookings** → reschedule

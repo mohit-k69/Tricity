@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from 'react';
 import {useCars} from '../hooks/useCars';
 import type {Car, CarCityFilter, CarSortOption} from '../types/car';
 import {CAR_SORT_OPTIONS, pageCount} from '../utils/carFormat';
+import {cardEnterDelay} from '../utils/listMotion';
 import {InventoryEmpty, InventoryError} from './InventoryStates';
 import {SortSheet} from './SortSheet';
 import {VehicleCard} from './VehicleCard';
@@ -19,8 +20,6 @@ interface VehicleListProps {
 
 export const LIST_PAGE_SIZE = 12;
 const SKELETON_COUNT = 3;
-const STAGGER_MS = 30;
-const MAX_STAGGER_STEPS = 6;
 
 /**
  * Vertical list of full-width cards with a result count, a sort control and
@@ -42,6 +41,15 @@ export function VehicleList({city, placeName, sort, onSortChange, onBookTestDriv
     pageSize: LIST_PAGE_SIZE,
     sort,
   });
+
+  // The list re-enters (top-to-bottom fade) whenever a new city / sort / page
+  // is shown. Only re-key once its rows have arrived: while the old page is
+  // dimmed as a placeholder it keeps its key, so it doesn't animate twice.
+  const requestedKey = `${city}|${sort}|${page}`;
+  const [shownKey, setShownKey] = useState(requestedKey);
+  if (data && !isPlaceholderData && shownKey !== requestedKey) {
+    setShownKey(requestedKey);
+  }
 
   const total = data?.total ?? 0;
   const pages = pageCount(total, LIST_PAGE_SIZE);
@@ -125,9 +133,8 @@ export function VehicleList({city, placeName, sort, onSortChange, onBookTestDriv
         </button>
       </div>
 
-      {/* Keyed by sort and page so the cards gently re-enter in their new order. */}
       <ul
-        key={`${sort}:${data && !isPlaceholderData ? page : 'loading'}`}
+        key={shownKey}
         aria-busy={isPlaceholderData}
         className={`flex flex-col gap-7 px-4 transition-opacity duration-150 ${
           isPlaceholderData ? 'opacity-60' : 'opacity-100'
@@ -136,8 +143,8 @@ export function VehicleList({city, placeName, sort, onSortChange, onBookTestDriv
         {cars.map((car, index) => (
           <li
             key={car.id}
-            className="animate-fade-up"
-            style={{animationDelay: `${Math.min(index, MAX_STAGGER_STEPS) * STAGGER_MS}ms`}}
+            className="animate-card-enter"
+            style={{animationDelay: `${cardEnterDelay(index)}ms`}}
           >
             <VehicleCard car={car} layout="list" onBookTestDrive={onBookTestDrive} />
           </li>

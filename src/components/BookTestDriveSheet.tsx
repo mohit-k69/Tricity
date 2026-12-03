@@ -6,7 +6,7 @@ import {AuthError} from '../types/auth';
 import {BookingError, SHOWROOM_CITIES, type ShowroomCity} from '../types/booking';
 import type {Car} from '../types/car';
 import {dbDateAfter, fromDbDate, toDbDate} from '../utils/bookingRules';
-import {carFullName, carTitle, formatPriceFull, formatPriceLakh, isValidPhone} from '../utils/carFormat';
+import {carFullName, carLocation, carTitle, formatPriceFull, formatPriceLakh, isValidPhone} from '../utils/carFormat';
 import {BottomSheet} from './BottomSheet';
 import {
   FieldLabel,
@@ -139,7 +139,7 @@ function BookingForm({
           </p>
           <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-ink-secondary">
             <MapPin className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span className="truncate">{[car.sector_location, car.city].filter(Boolean).join(', ')}</span>
+            <span className="truncate">{carLocation(car)}</span>
           </p>
         </div>
         <p

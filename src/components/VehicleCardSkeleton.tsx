@@ -23,12 +23,7 @@ export function VehicleListCardSkeleton() {
           <div className="h-[15px] w-[48%] rounded-full bg-[#e9e9e9]" />
           <div className="h-[15px] w-[22%] rounded-full bg-[#e9e9e9]" />
         </div>
-        <div className="h-[12px] w-[62%] rounded-full bg-surface-pill" />
-        <div className="mt-1 flex gap-1.5">
-          <div className="h-[25px] w-[72px] rounded-full bg-surface-pill" />
-          <div className="h-[25px] w-[58px] rounded-full bg-surface-pill" />
-          <div className="h-[25px] w-[66px] rounded-full bg-surface-pill" />
-        </div>
+        <div className="h-[12px] w-[52%] rounded-full bg-surface-pill" />
       </div>
       <div className="mt-3 h-11 w-full rounded-2xl bg-surface-pill" />
     </div>

@@ -1,6 +1,7 @@
 import {ArrowRight} from 'lucide-react';
 import {useLayoutEffect, useRef} from 'react';
 import {useCars} from '../hooks/useCars';
+import {cardEnterDelay} from '../utils/listMotion';
 import type {Car, CarCity} from '../types/car';
 import {InventoryEmpty, InventoryError} from './InventoryStates';
 import {VehicleCard} from './VehicleCard';
@@ -16,6 +17,8 @@ interface LocationCarSectionProps {
   /** Opens the full list for this city. */
   onSeeAll: () => void;
   onBookTestDrive: (car: Car) => void;
+  /** Position of this row on the page (0 = top), so rows fade in top to bottom. */
+  rowIndex?: number;
   savedScrollLeft?: number;
   onScrollPositionChange?: (scrollLeft: number) => void;
 }
@@ -25,6 +28,7 @@ export function LocationCarSection({
   title,
   onSeeAll,
   onBookTestDrive,
+  rowIndex = 0,
   savedScrollLeft = 0,
   onScrollPositionChange,
 }: LocationCarSectionProps) {
@@ -97,8 +101,15 @@ export function LocationCarSection({
           onScroll={(event) => onScrollPositionChange?.(event.currentTarget.scrollLeft)}
           className="carousel-touch no-scrollbar flex flex-nowrap gap-3 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity scroll-pl-4 px-4 pb-1"
         >
-          {cars.map((car) => (
-            <VehicleCard key={car.id} car={car} onBookTestDrive={onBookTestDrive} />
+          {cars.map((car, index) => (
+            <VehicleCard
+              key={car.id}
+              car={car}
+              onBookTestDrive={onBookTestDrive}
+              // Rows lower on the page start a little later; each row's cards follow left to right.
+              className="animate-card-enter"
+              style={{animationDelay: `${cardEnterDelay(rowIndex * 2 + index)}ms`}}
+            />
           ))}
         </div>
       )}

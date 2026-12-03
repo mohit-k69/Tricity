@@ -1,20 +1,17 @@
-import {CalendarCheck, CarFront, Fuel, Gauge, MapPin, Settings2, TrendingUp, Users} from 'lucide-react';
-import {useState} from 'react';
+import {CalendarCheck, CarFront, TrendingUp} from 'lucide-react';
+import {useState, type CSSProperties} from 'react';
 import type {Car} from '../types/car';
 import type {VehicleDemandTag} from '../types/vehicle';
-import {
-  carFullName,
-  carTitle,
-  formatEfficiency,
-  formatPriceFull,
-  formatPriceLakh,
-} from '../utils/carFormat';
+import {carFullName, carMetaLine, carTitle, formatPriceFull, formatPriceLakh} from '../utils/carFormat';
 
 interface VehicleCardProps {
   car: Car;
   /** `carousel`: fixed-width square card for a sideways row. `list`: full-width card for a vertical list. */
   layout?: 'carousel' | 'list';
   onBookTestDrive: (car: Car) => void;
+  /** Extra classes / style for the card's entrance animation. */
+  className?: string;
+  style?: CSSProperties;
 }
 
 const DEMAND_TAG_ICONS: Record<VehicleDemandTag, typeof TrendingUp> = {
@@ -70,7 +67,13 @@ export function CarImage({
   );
 }
 
-export function VehicleCard({car, layout = 'carousel', onBookTestDrive}: VehicleCardProps) {
+export function VehicleCard({
+  car,
+  layout = 'carousel',
+  onBookTestDrive,
+  className = '',
+  style,
+}: VehicleCardProps) {
   const isList = layout === 'list';
   const isAvailable = car.stock_status === 'available';
   const statusLabel = car.stock_status === 'available' ? null : STATUS_LABEL[car.stock_status];
@@ -78,7 +81,8 @@ export function VehicleCard({car, layout = 'carousel', onBookTestDrive}: Vehicle
   return (
     <article
       aria-label={carFullName(car)}
-      className={isList ? 'w-full min-w-0' : 'w-[clamp(154px,40vw,172px)] shrink-0 snap-start'}
+      style={style}
+      className={`${isList ? 'w-full min-w-0' : 'w-[clamp(154px,40vw,172px)] shrink-0 snap-start'} ${className}`}
     >
       <div className="relative">
         <CarImage
@@ -159,18 +163,14 @@ function Price({car, className}: {car: Car; className: string}) {
   );
 }
 
-/** Small card (carousel): name, year · fuel · efficiency, price. */
+/** Small card (carousel): name, one metadata line, price. */
 function CompactCardDetails({car}: {car: Car}) {
-  const summary = [car.year ? String(car.year) : null, car.fuel_type, formatEfficiency(car)]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
     <div className="mt-2.5 flex flex-col gap-0.5 px-0.5">
       <h3 className="truncate text-[14px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink-primary">
         {carTitle(car)}
       </h3>
-      <p className="truncate text-[12px] leading-[1.35] text-ink-secondary">{summary}</p>
+      <p className="truncate text-[12px] leading-[1.35] text-ink-secondary">{carMetaLine(car)}</p>
       <Price
         car={car}
         className="mt-1 truncate text-[13px] font-semibold leading-[1.3] tabular-nums text-ink-primary"
@@ -179,25 +179,11 @@ function CompactCardDetails({car}: {car: Car}) {
   );
 }
 
-function SpecChip({icon: Icon, label}: {icon: typeof Gauge; label: string}) {
-  return (
-    <li className="flex min-w-0 items-center gap-1.5 rounded-full bg-surface-pill px-2.5 py-1.5 text-[12.5px] font-medium leading-none text-ink-primary">
-      <Icon className="h-[13px] w-[13px] shrink-0 text-ink-secondary" strokeWidth={2} aria-hidden="true" />
-      <span className="truncate">{label}</span>
-    </li>
-  );
-}
-
 /**
- * Full-width card (city list). Price sits opposite the name so both columns
- * carry information; the key facts (efficiency, fuel, gearbox, seats) are
- * chips so they can be compared at a glance while scrolling.
+ * Full-width card (city list): the same essentials as the small card, with
+ * the price opposite the name. Details live in the booking sheet, not here.
  */
 function ListCardDetails({car}: {car: Car}) {
-  const efficiency = formatEfficiency(car);
-  const variantAndYear = [car.variant, car.year ? String(car.year) : null].filter(Boolean).join(' · ');
-  const location = [car.sector_location, car.city].filter(Boolean).join(', ');
-
   return (
     <div className="mt-3 flex flex-col gap-1 px-0.5">
       <div className="flex items-baseline justify-between gap-3">
@@ -209,27 +195,7 @@ function ListCardDetails({car}: {car: Car}) {
           className="shrink-0 text-[17px] font-bold leading-[1.3] tracking-[-0.01em] tabular-nums text-ink-primary"
         />
       </div>
-
-      <div className="flex items-center justify-between gap-3 text-[13px] leading-[1.35] text-ink-secondary">
-        <p className="min-w-0 truncate">{variantAndYear || ' '}</p>
-        <p className="flex min-w-0 shrink items-center gap-1">
-          <MapPin className="h-[13px] w-[13px] shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span className="truncate">{location}</span>
-        </p>
-      </div>
-
-      <ul aria-label="Key specs" className="mt-1.5 flex flex-wrap gap-1.5">
-        {efficiency ? <SpecChip icon={Gauge} label={efficiency} /> : null}
-        <SpecChip icon={Fuel} label={car.fuel_type} />
-        {car.transmission ? <SpecChip icon={Settings2} label={car.transmission} /> : null}
-        {car.seating_capacity ? <SpecChip icon={Users} label={`${car.seating_capacity} seats`} /> : null}
-      </ul>
-
-      {car.summary_description ? (
-        <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-ink-secondary">
-          {car.summary_description}
-        </p>
-      ) : null}
+      <p className="truncate text-[13px] leading-[1.35] text-ink-secondary">{carMetaLine(car)}</p>
     </div>
   );
 }

@@ -116,10 +116,11 @@ export function ExploreScreen({
         {selectedLocation === 'All' ? (
           // Overview: one sideways row per city to compare cities at a glance.
           <div className="flex flex-col gap-5">
-            {LOCATION_SECTIONS.map(({city, title}) => (
+            {LOCATION_SECTIONS.map(({city, title}, rowIndex) => (
               <LocationCarSection
                 key={city}
                 city={city}
+                rowIndex={rowIndex}
                 title={title}
                 onBookTestDrive={onBookTestDrive}
                 onSeeAll={() => onOpenDetail({kind: 'city', city})}

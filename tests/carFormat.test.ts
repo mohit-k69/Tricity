@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
   carFullName,
+  carLocation,
+  carMetaLine,
   carTitle,
   formatEfficiency,
   formatPriceFull,
@@ -70,4 +72,17 @@ test('phone numbers', () => {
   assert.equal(isValidPhone('12345'), false);
   assert.equal(isValidPhone('98765abc10'), false);
   assert.equal(isValidPhone(''), false);
+});
+
+test('card metadata is one short line: year · fuel · transmission', () => {
+  assert.equal(carMetaLine({year: 2023, fuel_type: 'Petrol', transmission: 'Automatic'}), '2023 · Petrol · Automatic');
+  assert.equal(carMetaLine({year: 2021, fuel_type: 'EV', transmission: ' '}), '2021 · EV');
+});
+
+test('location never repeats the city', () => {
+  assert.equal(carLocation({sector_location: 'Sector 26', city: 'Chandigarh'}), 'Sector 26, Chandigarh');
+  assert.equal(carLocation({sector_location: 'Sector 26, Chandigarh', city: 'Chandigarh'}), 'Sector 26, Chandigarh');
+  assert.equal(carLocation({sector_location: 'Phase 7, mohali', city: 'Mohali'}), 'Phase 7, mohali');
+  assert.equal(carLocation({sector_location: null, city: 'Panchkula'}), 'Panchkula');
+  assert.equal(carLocation({sector_location: '  ', city: 'Panchkula'}), 'Panchkula');
 });

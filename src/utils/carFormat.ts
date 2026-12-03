@@ -47,6 +47,25 @@ export function carFullName(car: Pick<Car, 'year' | 'make' | 'model' | 'variant'
     .join(' ');
 }
 
+/** The one metadata line on a card: "2023 · Petrol · Automatic". */
+export function carMetaLine(car: Pick<Car, 'year' | 'fuel_type' | 'transmission'>): string {
+  return [car.year ? String(car.year) : null, car.fuel_type, car.transmission?.trim() || null]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * "Sector 26, Chandigarh", without repeating the city when the sector
+ * text already names it ("Sector 26, Chandigarh" + "Chandigarh").
+ */
+export function carLocation(car: Pick<Car, 'sector_location' | 'city'>): string {
+  const sector = car.sector_location?.trim() ?? '';
+  const city = car.city?.trim() ?? '';
+  if (!sector) return city;
+  if (!city || sector.toLowerCase().includes(city.toLowerCase())) return sector;
+  return `${sector}, ${city}`;
+}
+
 /** Rows for `.range(from, to)` (both inclusive) on a zero-based page. */
 export function pageRange(page: number, pageSize: number): {from: number; to: number} {
   const safeSize = Math.max(1, Math.floor(pageSize));
