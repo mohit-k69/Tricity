@@ -10,3 +10,6 @@ export const fetchCars = service.fetchCars;
 
 /** Car labels for the user's bookings, keyed by car id. */
 export const fetchCarSummaries = service.fetchCarSummaries;
+
+/** Live card data for specific cars (e.g. Rizz AI recommendations), keyed by id. */
+export const fetchCarsByIds = service.fetchCarsByIds;

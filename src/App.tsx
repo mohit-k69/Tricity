@@ -202,6 +202,8 @@ export default function App() {
               messages={rizzChat.messages}
               isReplying={rizzChat.isReplying}
               onSendMessage={rizzChat.sendMessage}
+              onRetry={rizzChat.retry}
+              onBookTestDrive={handleBookTestDrive}
               onShowMessage={showToast}
             />,
           ]}

@@ -1,60 +1,78 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
-import type {VehicleListing} from '../types/vehicle';
-import {generateRizzReply} from '../utils/rizzReplies';
+import {useCallback, useRef, useState} from 'react';
+import {sendChatMessage} from '../api/chat';
+import {toHistory} from '../services/chatService';
+import {ChatError, type ChatMessage, type ChatReply, type ChatTurn} from '../types/chat';
 
-export interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  text: string;
-  vehicles?: VehicleListing[];
-}
-
-/** Short pause so replies feel considered rather than instant. */
-const REPLY_DELAY_MS = 700;
+export type {ChatMessage};
 
 let messageCounter = 0;
 const nextMessageId = () => `msg-${Date.now()}-${(messageCounter += 1)}`;
 
+type SendReply = (message: string, history: readonly ChatTurn[]) => Promise<ChatReply>;
+
 /**
  * Chat state for the Rizz AI tab. Kept in App so the conversation survives
- * switching tabs. Replies come from the local responder for now.
+ * switching tabs. Replies come from the Supabase Edge Function `chat`.
  */
-export function useRizzChat() {
+export function useRizzChat(sendReply: SendReply = sendChatMessage) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isReplying, setIsReplying] = useState(false);
-  const replyTimeoutRef = useRef<number | undefined>(undefined);
+  // Read inside callbacks so a send never works from a stale conversation.
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const isReplyingRef = useRef(false);
 
-  useEffect(() => () => window.clearTimeout(replyTimeoutRef.current), []);
+  const ask = useCallback(
+    async (question: string, history: ChatTurn[]) => {
+      isReplyingRef.current = true;
+      setIsReplying(true);
+      try {
+        const reply = await sendReply(question, history);
+        setMessages((current) => [
+          ...current,
+          {id: nextMessageId(), role: 'assistant', text: reply.text, cars: reply.cars, citations: reply.citations},
+        ]);
+      } catch (caught) {
+        const text =
+          caught instanceof ChatError ? caught.message : "Couldn't reach Rizz AI. Please try again.";
+        setMessages((current) => [...current, {id: nextMessageId(), role: 'error', text, question}]);
+      } finally {
+        isReplyingRef.current = false;
+        setIsReplying(false);
+      }
+    },
+    [sendReply],
+  );
 
   const sendMessage = useCallback(
     (rawText: string) => {
       const text = rawText.trim();
-      if (!text || isReplying) {
-        return;
-      }
-
-      setMessages((current) => [
-        ...current,
-        {id: nextMessageId(), role: 'user', text},
-      ]);
-      setIsReplying(true);
-
-      replyTimeoutRef.current = window.setTimeout(() => {
-        const reply = generateRizzReply(text);
-        setMessages((current) => [
-          ...current,
-          {
-            id: nextMessageId(),
-            role: 'assistant',
-            text: reply.text,
-            vehicles: reply.vehicles,
-          },
-        ]);
-        setIsReplying(false);
-      }, REPLY_DELAY_MS);
+      if (!text || isReplyingRef.current) return;
+      // An unanswered error is replaced by the new question.
+      const earlier = messagesRef.current.filter((message) => message.role !== 'error');
+      setMessages([...earlier, {id: nextMessageId(), role: 'user', text}]);
+      void ask(text, toHistory(earlier));
     },
-    [isReplying],
+    [ask],
   );
 
-  return {messages, isReplying, sendMessage};
+  /** Asks the failed question again, without repeating the user's bubble. */
+  const retry = useCallback(
+    (errorId: string) => {
+      if (isReplyingRef.current) return;
+      const failed = messagesRef.current.find(
+        (message): message is Extract<ChatMessage, {role: 'error'}> =>
+          message.id === errorId && message.role === 'error',
+      );
+      if (!failed) return;
+      const remaining = messagesRef.current.filter((message) => message.id !== errorId);
+      setMessages(remaining);
+      // History is everything before the question being retried.
+      const lastQuestion = remaining.map((message) => message.role).lastIndexOf('user');
+      void ask(failed.question, toHistory(remaining.slice(0, Math.max(0, lastQuestion))));
+    },
+    [ask],
+  );
+
+  return {messages, isReplying, sendMessage, retry};
 }

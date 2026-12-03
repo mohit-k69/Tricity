@@ -95,3 +95,14 @@ test('car summaries for bookings: one query for unique ids, none for no ids', as
   ]);
   assert.equal((await service.fetchCarSummaries([])).size, 0);
 });
+
+test('cars by id (Rizz AI picks) read only CAR_COLUMNS', async () => {
+  const {client, calls} = fakeClient({data: [{id: 'CAR-007', make: 'Kia'}], error: null});
+  const cars = await createCarsService(client).fetchCarsByIds(['CAR-007', 'CAR-007']);
+  assert.equal(cars.get('CAR-007')?.make, 'Kia');
+  assert.deepEqual(calls, [
+    ['from', 'cars'],
+    ['select', CAR_COLUMNS],
+    ['in', 'id', ['CAR-007']],
+  ]);
+});

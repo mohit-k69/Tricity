@@ -20,7 +20,13 @@ _Last updated: 3 Dec 2026, end of the frontend phase._
 - **Booking UI**: Book Test Drive → sign in if needed → booking sheet →
   `createBooking()`. Profile → **My bookings** → reschedule
   (`updateBooking`) or cancel (`deleteBooking`).
-- Still on sample data: **Rizz AI** (next step: wire the real chatbot).
+- **Rizz AI is live**: it calls the Edge Function `functions/v1/chat` with
+  the question plus the last 8 messages, `apikey` and a Bearer token (user's
+  access token, or the publishable key for guests). Replies render with
+  source badges and recommended cars as the Explore compact card (live rows
+  from `public.cars`, Book Test Drive gated by `requireAuth()`). Typing
+  indicator; inline "Try again" on network / function errors. The local
+  rule-based responder and sample cars were removed.
 
 The sections below describe the earlier frontend phase.
 

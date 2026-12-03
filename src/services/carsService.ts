@@ -38,6 +38,15 @@ export function createCarsService(client: CarsClient) {
       return {cars: (data ?? []) as unknown as Car[], total: count ?? 0};
     },
 
+    /** Full card data (CAR_COLUMNS only) for specific cars, keyed by id. */
+    async fetchCarsByIds(ids: readonly string[]): Promise<Map<string, Car>> {
+      const unique = [...new Set(ids)].filter(Boolean);
+      if (unique.length === 0) return new Map();
+      const {data, error} = await client.from('cars').select(CAR_COLUMNS).in('id', unique);
+      if (error) throw new CarsError(FAILED);
+      return new Map(((data ?? []) as unknown as Car[]).map((car) => [car.id, car]));
+    },
+
     /** The cars a set of bookings refers to, keyed by id. */
     async fetchCarSummaries(ids: readonly string[]): Promise<Map<string, CarSummary>> {
       const unique = [...new Set(ids)].filter(Boolean);

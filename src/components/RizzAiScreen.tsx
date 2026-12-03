@@ -1,15 +1,21 @@
-import {ArrowUp, Mic, Sparkles} from 'lucide-react';
+import {ArrowUp, ExternalLink, FileText, Mic, RotateCw, Sparkles} from 'lucide-react';
 import {useLayoutEffect, useRef, useState} from 'react';
 import type {ChatMessage} from '../hooks/useRizzChat';
 import {useSpeechRecognition} from '../hooks/useSpeechRecognition';
-import type {VehicleListing} from '../types/vehicle';
-import {formatKmCompact} from '../utils/vehicleFormat';
-import {DemandTag} from './VehicleCard';
+import type {Car} from '../types/car';
+import type {ChatCitation} from '../types/chat';
+import {parseReply, type TextSpan} from '../utils/chatText';
+import {cardEnterDelay} from '../utils/listMotion';
+import {VehicleCard} from './VehicleCard';
 
 interface RizzAiScreenProps {
   messages: readonly ChatMessage[];
   isReplying: boolean;
   onSendMessage: (text: string) => void;
+  /** Asks a failed question again (by the error message's id). */
+  onRetry: (errorId: string) => void;
+  /** Same handler as the Explore cards (gated by requireAuth). */
+  onBookTestDrive: (car: Car) => void;
   onShowMessage: (text: string) => void;
 }
 
@@ -26,6 +32,8 @@ export function RizzAiScreen({
   messages,
   isReplying,
   onSendMessage,
+  onRetry,
+  onBookTestDrive,
   onShowMessage,
 }: RizzAiScreenProps) {
   const hasMessages = messages.length > 0;
@@ -56,10 +64,18 @@ export function RizzAiScreen({
               <li key={message.id} className="animate-fade-up">
                 {message.role === 'user' ? (
                   <UserBubble text={message.text} />
-                ) : (
+                ) : message.role === 'assistant' ? (
                   <AssistantMessage
                     text={message.text}
-                    vehicles={message.vehicles ?? []}
+                    cars={message.cars}
+                    citations={message.citations}
+                    onBookTestDrive={onBookTestDrive}
+                  />
+                ) : (
+                  <ErrorMessage
+                    text={message.text}
+                    isRetrying={isReplying}
+                    onRetry={() => onRetry(message.id)}
                   />
                 )}
               </li>
@@ -141,68 +157,165 @@ function AssistantAvatar() {
   );
 }
 
+function Spans({spans}: {spans: readonly TextSpan[]}) {
+  return (
+    <>
+      {spans.map((span, index) =>
+        span.bold ? (
+          <strong key={index} className="font-semibold">
+            {span.text}
+          </strong>
+        ) : (
+          <span key={index}>{span.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+/** The reply text with light formatting (paragraphs, lists, bold). */
+function ReplyText({text}: {text: string}) {
+  return (
+    <div className="flex flex-col gap-2.5 break-words text-[14.5px] leading-relaxed text-ink-primary">
+      {parseReply(text).map((block, index) => {
+        if (block.type === 'paragraph') {
+          return (
+            <p key={index} className="whitespace-pre-wrap">
+              <Spans spans={block.spans} />
+            </p>
+          );
+        }
+        const List = block.ordered ? 'ol' : 'ul';
+        return (
+          <List
+            key={index}
+            className={`flex flex-col gap-1 pl-5 ${block.ordered ? 'list-decimal' : 'list-disc'} marker:text-ink-secondary`}
+          >
+            {block.items.map((item, itemIndex) => (
+              <li key={itemIndex} className="pl-0.5">
+                <Spans spans={item} />
+              </li>
+            ))}
+          </List>
+        );
+      })}
+    </div>
+  );
+}
+
 function AssistantMessage({
   text,
-  vehicles,
+  cars,
+  citations,
+  onBookTestDrive,
 }: {
   text: string;
-  vehicles: readonly VehicleListing[];
+  cars: readonly Car[];
+  citations: readonly ChatCitation[];
+  onBookTestDrive: (car: Car) => void;
 }) {
   return (
     <div className="flex gap-2.5">
       <AssistantAvatar />
       <div className="min-w-0 flex-1">
         <p className="sr-only">Rizz AI:</p>
-        <p className="whitespace-pre-wrap text-[14.5px] leading-relaxed text-ink-primary">
-          {text}
-        </p>
-        {vehicles.length > 0 ? (
-          <ul className="mt-3 flex flex-col divide-y divide-border-hairline overflow-hidden rounded-2xl border border-border-hairline">
-            {vehicles.map((vehicle) => (
-              <ChatVehicleRow
-                key={vehicle.id}
-                vehicle={vehicle}
+        <ReplyText text={text} />
+
+        {cars.length > 0 ? (
+          // Same compact card as the Explore carousels; bleeds to the screen edge.
+          <div
+            role="region"
+            aria-label="Recommended cars"
+            className="carousel-touch no-scrollbar -mr-4 mt-3.5 flex flex-nowrap gap-3 overflow-x-auto overscroll-x-contain scroll-smooth snap-x snap-proximity pb-1 pr-4"
+          >
+            {cars.map((car, index) => (
+              <VehicleCard
+                key={car.id}
+                car={car}
+                onBookTestDrive={onBookTestDrive}
+                className="animate-card-enter"
+                style={{animationDelay: `${cardEnterDelay(index)}ms`}}
               />
             ))}
-          </ul>
+          </div>
         ) : null}
+
+        {citations.length > 0 ? <Citations citations={citations} /> : null}
       </div>
     </div>
   );
 }
 
-function ChatVehicleRow({
-  vehicle,
+/** Policy / listing sources the answer is based on. */
+function Citations({citations}: {citations: readonly ChatCitation[]}) {
+  return (
+    <div className="mt-3">
+      <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-ink-secondary">Sources</p>
+      <ul aria-label="Sources" className="mt-1.5 flex flex-wrap gap-1.5">
+        {citations.map((citation) => {
+          const body = (
+            <>
+              <FileText className="h-[12px] w-[12px] shrink-0 text-brand" strokeWidth={2.2} aria-hidden="true" />
+              <span className="truncate">{citation.title}</span>
+              {citation.url ? (
+                <ExternalLink className="h-[11px] w-[11px] shrink-0 text-ink-secondary" strokeWidth={2.2} aria-hidden="true" />
+              ) : null}
+            </>
+          );
+          const className =
+            'flex max-w-full items-center gap-1.5 rounded-full bg-surface-pill px-2.5 py-1.5 text-[12px] font-medium leading-none text-ink-primary';
+          return (
+            <li key={`${citation.title}|${citation.url ?? ''}`} className="min-w-0 max-w-full">
+              {citation.url ? (
+                <a
+                  href={citation.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={citation.snippet ?? citation.title}
+                  className={`${className} transition-colors duration-150 hover:bg-[#e8e8e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25`}
+                >
+                  {body}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : (
+                <span className={className} title={citation.snippet ?? citation.title}>
+                  {body}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** A failed reply, with a way to ask again. */
+function ErrorMessage({
+  text,
+  isRetrying,
+  onRetry,
 }: {
-  vehicle: VehicleListing;
+  text: string;
+  isRetrying: boolean;
+  onRetry: () => void;
 }) {
   return (
-    <li className="flex items-center gap-3 bg-white px-2.5 py-2.5">
-      <div aria-hidden="true" className="h-12 w-12 shrink-0 rounded-xl bg-[#efefef]" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="truncate text-[14px] font-semibold text-ink-primary">
-            {vehicle.name}
-          </p>
-        </div>
-        <p className="truncate text-[12px] text-ink-secondary">
-          {[
-            `${vehicle.area}, ${vehicle.city}`,
-            vehicle.year ? String(vehicle.year) : null,
-            formatKmCompact(vehicle.kmDriven),
-            vehicle.fuel,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-        <div className="mt-0.5 flex items-center gap-2">
-          <p className="text-[13px] font-semibold tabular-nums text-ink-primary">
-            {vehicle.priceAmount}
-          </p>
-          {vehicle.demandTag ? <DemandTag tag={vehicle.demandTag} /> : null}
-        </div>
+    <div className="flex gap-2.5">
+      <AssistantAvatar />
+      <div role="alert" className="min-w-0 flex-1 rounded-2xl bg-[#c13515]/[0.05] px-3.5 py-3">
+        <p className="text-[14px] leading-relaxed text-ink-primary">{text}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={isRetrying}
+          className="mt-2.5 flex min-h-[36px] items-center gap-1.5 rounded-full border border-border-subtle bg-white px-3.5 text-[13px] font-semibold text-ink-primary transition-all duration-150 hover:border-[#b0b0b0] active:scale-[0.97] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+        >
+          <RotateCw className="h-[13px] w-[13px]" strokeWidth={2.2} aria-hidden="true" />
+          Try again
+        </button>
       </div>
-    </li>
+    </div>
   );
 }
 

@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {
+  buildChatBody,
+  chatHeaders,
+  createChatService,
+  MAX_HISTORY_TURNS,
+  parseChatResponse,
+  recentHistory,
+  toHistory,
+  type ChatServiceOptions,
+} from '../src/services/chatService.ts';
+import type {Car} from '../src/types/car.ts';
+import {ChatError, type ChatMessage, type ChatTurn} from '../src/types/chat.ts';
+
+const ENDPOINT = 'https://demo.supabase.co/functions/v1/chat';
+const KEY = 'sb_publishable_demo';
+
+const liveCar = (id: string, extra: Partial<Car> = {}): Car => ({
+  id, make: 'Hyundai', model: 'Creta', variant: 'SX', year: 2023, price_inr: 1452000,
+  fuel_type: 'Petrol', transmission: 'Automatic', body_type: 'SUV', seating_capacity: 5,
+  mileage_kmpl: 17, ev_range_km: null, city: 'Mohali', sector_location: 'Sector 70',
+  stock_status: 'available', color: 'White', summary_description: null, image_url: null,
+  created_at: '2026-11-01T00:00:00Z', ...extra,
+});
+
+/** A fake fetch that records the request and answers with `respond()`. */
+function fakeFetch(respond: () => Response | Promise<Response>) {
+  const requests: {url: string; init: RequestInit}[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    requests.push({url, init});
+    return respond();
+  }) as unknown as typeof fetch;
+  return {fetchImpl, requests};
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json'}});
+
+const service = (options: Partial<ChatServiceOptions> & Pick<ChatServiceOptions, 'fetchImpl'>) =>
+  createChatService({endpoint: ENDPOINT, publishableKey: KEY, getAccessToken: async () => null, ...options});
+
+test('headers: always apikey + JSON; Bearer is the user token, else the publishable key', () => {
+  assert.deepEqual(chatHeaders(KEY, 'user-jwt'), {
+    'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer user-jwt',
+  });
+  assert.equal(chatHeaders(KEY, null).Authorization, `Bearer ${KEY}`);
+  assert.equal(chatHeaders(KEY, '').Authorization, `Bearer ${KEY}`);
+});
+
+test('history: only the last turns, failed replies left out', () => {
+  const turns: ChatTurn[] = Array.from({length: 12}, (_, i) => ({
+    role: i % 2 ? 'assistant' : 'user', content: `turn ${i}`,
+  }));
+  const recent = recentHistory(turns);
+  assert.equal(MAX_HISTORY_TURNS, 8);
+  assert.equal(recent.length, 8);
+  assert.equal(recent[0].content, 'turn 4');
+  assert.equal(recent.at(-1)!.content, 'turn 11');
+
+  const messages: ChatMessage[] = [
+    {id: '1', role: 'user', text: 'SUVs?'},
+    {id: '2', role: 'assistant', text: 'Here are SUVs', cars: [], citations: []},
+    {id: '3', role: 'user', text: 'EVs?'},
+    {id: '4', role: 'error', text: 'Failed', question: 'EVs?'},
+  ];
+  assert.deepEqual(toHistory(messages), [
+    {role: 'user', content: 'SUVs?'},
+    {role: 'assistant', content: 'Here are SUVs'},
+    {role: 'user', content: 'EVs?'},
+  ]);
+});
+
+test('body: the question plus recent history', () => {
+  const body = buildChatBody('  Any EVs?  ', [{role: 'user', content: 'Hi'}, {role: 'assistant', content: 'Hello!'}]);
+  assert.equal(body.message, 'Any EVs?');
+  assert.deepEqual(body.history, [{role: 'user', content: 'Hi'}, {role: 'assistant', content: 'Hello!'}]);
+  assert.deepEqual(body.messages.at(-1), {role: 'user', content: 'Any EVs?'});
+});
+
+test('sends a POST to the Edge Function with the signed-in token and history', async () => {
+  const {fetchImpl, requests} = fakeFetch(() => json({reply: 'Sure!'}));
+  const reply = await service({fetchImpl, getAccessToken: async () => 'user-jwt'})
+    .sendMessage('Show SUVs', [{role: 'user', content: 'Hi'}]);
+  assert.equal(reply.text, 'Sure!');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, ENDPOINT);
+  assert.equal(requests[0].init.method, 'POST');
+  const headers = requests[0].init.headers as Record<string, string>;
+  assert.equal(headers.Authorization, 'Bearer user-jwt');
+  assert.equal(headers.apikey, KEY);
+  assert.equal(JSON.parse(requests[0].init.body as string).message, 'Show SUVs');
+});
+
+test('parses the common reply / citation / car field names', () => {
+  const parsed = parseChatResponse({
+    answer: 'Our return policy is 7 days.',
+    sources: [
+      'Return policy',
+      {title: 'Warranty', url: 'https://example.com/warranty', snippet: '1 year'},
+      {policy_name: 'Return policy'},
+      {url: 'javascript:alert(1)', title: 'Bad link'},
+      42,
+    ],
+    recommended_cars: [{car_id: 'CAR-001', make: 'Tata', model: 'Nexon', price_inr: '900000', fuel_type: 'ev'}, 'CAR-002', {nope: true}],
+  });
+  assert.equal(parsed.text, 'Our return policy is 7 days.');
+  assert.deepEqual(parsed.citations, [
+    {title: 'Return policy'},
+    {title: 'Warranty', url: 'https://example.com/warranty', snippet: '1 year'},
+    {title: 'Bad link'},
+  ]);
+  assert.deepEqual(parsed.cars.map((car) => car.id), ['CAR-001', 'CAR-002']);
+  assert.equal(parsed.cars[0].price_inr, 900000);
+  assert.equal(parsed.cars[0].fuel_type, 'EV');
+
+  assert.equal(parseChatResponse({message: {role: 'assistant', content: 'Hi'}}).text, 'Hi');
+  assert.equal(parseChatResponse({data: {reply: 'Nested'}}).text, 'Nested');
+  assert.equal(parseChatResponse('Plain text').text, 'Plain text');
+});
+
+test('recommended cars come from the live inventory, in the backend order', async () => {
+  const {fetchImpl} = fakeFetch(() => json({reply: 'Two picks', cars: [{id: 'B'}, {id: 'A'}, {id: 'GONE'}]}));
+  const lookups: string[][] = [];
+  const reply = await service({
+    fetchImpl,
+    lookupCars: async (ids) => {
+      lookups.push([...ids]);
+      return new Map([['A', liveCar('A')], ['B', liveCar('B', {stock_status: 'sold'})]]);
+    },
+  }).sendMessage('picks?', []);
+  assert.deepEqual(lookups, [['B', 'A', 'GONE']]);
+  assert.deepEqual(reply.cars.map((car) => [car.id, car.stock_status]), [['B', 'sold'], ['A', 'available']]);
+});
+
+test('when the inventory lookup fails, complete backend cars are still shown', async () => {
+  const {fetchImpl} = fakeFetch(() =>
+    json({reply: 'Picks', cars: [{id: 'A', make: 'Kia', model: 'Seltos', price_inr: 1200000}, {id: 'B'}]}),
+  );
+  const reply = await service({
+    fetchImpl,
+    lookupCars: async () => {
+      throw new Error('offline');
+    },
+  }).sendMessage('picks?', []);
+  assert.deepEqual(reply.cars.map((car) => car.id), ['A']);
+});
+
+test('failures become friendly ChatErrors', async () => {
+  const cases: [() => Response | Promise<Response>, string][] = [
+    [() => json({error: 'boom'}, 500), 'server'],
+    [() => json({}, 429), 'rate-limit'],
+    [() => json({}, 401), 'unauthorized'],
+    [() => json({reply: ''}), 'empty'],
+    [() => Promise.reject(new TypeError('Failed to fetch')), 'network'],
+  ];
+  for (const [respond, kind] of cases) {
+    const {fetchImpl} = fakeFetch(respond);
+    await assert.rejects(service({fetchImpl}).sendMessage('hi', []), (error: unknown) => {
+      assert.ok(error instanceof ChatError);
+      assert.equal(error.kind, kind);
+      assert.ok(!/boom/.test(error.message));
+      return true;
+    });
+  }
+});
+
+test('a reply that takes too long times out', async () => {
+  const fetchImpl = ((_url: string, init: RequestInit) =>
+    new Promise((_resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    })) as unknown as typeof fetch;
+  await assert.rejects(
+    service({fetchImpl, timeoutMs: 10}).sendMessage('hi', []),
+    (error: unknown) => error instanceof ChatError && error.kind === 'timeout',
+  );
+});

@@ -1,7 +1,6 @@
-import {CalendarCheck, CarFront, TrendingUp} from 'lucide-react';
+import {CarFront} from 'lucide-react';
 import {useState, type CSSProperties} from 'react';
 import type {Car} from '../types/car';
-import type {VehicleDemandTag} from '../types/vehicle';
 import {carFullName, carMetaLine, carTitle, formatPriceFull, formatPriceLakh} from '../utils/carFormat';
 
 interface VehicleCardProps {
@@ -14,23 +13,8 @@ interface VehicleCardProps {
   style?: CSSProperties;
 }
 
-const DEMAND_TAG_ICONS: Record<VehicleDemandTag, typeof TrendingUp> = {
-  'Most searched': TrendingUp,
-  'Most booked': CalendarCheck,
-};
-
 const BADGE_CLASS =
   'inline-flex max-w-full items-center gap-1 truncate rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold leading-none tracking-[-0.01em] shadow-[0_1px_4px_rgba(0,0,0,0.08)]';
-
-export function DemandTag({tag}: {tag: VehicleDemandTag}) {
-  const Icon = DEMAND_TAG_ICONS[tag];
-  return (
-    <span className={`${BADGE_CLASS} text-brand`}>
-      <Icon className="h-[11px] w-[11px] shrink-0" strokeWidth={2.4} aria-hidden="true" />
-      {tag}
-    </span>
-  );
-}
 
 const STATUS_LABEL = {reserved: 'Reserved', sold: 'Sold'} as const;
 
