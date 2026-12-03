@@ -1,0 +1,135 @@
+# Tricity Auto: project status and next steps
+
+_Last updated: 3 Dec 2026, end of the frontend phase._
+
+## What this is
+
+**Tricity Auto** is a mobile-first web app for buying a used car in the Tricity
+(Chandigarh, Panchkula, Mohali). It is a portfolio project for hiring managers:
+the centrepiece is **Rizz AI**, a RAG assistant that answers questions about the
+inventory and dealer policies.
+
+- Repo: `mohit-k69/Tricity`, branch `main` (all work merged).
+- Deployed on Vercel. Originally generated in Google AI Studio.
+- Stack: React 19, TypeScript, Vite 8, Tailwind CSS v4, lucide-react. No backend yet.
+- Commands: `npm install`, `npm run dev` (port 3000), `npm run lint` (tsc),
+  `npm test` (Node's built-in test runner, 27 tests), `npm run build`. Node 22.18+.
+
+## What is done (frontend, all on sample data)
+
+### App shell and navigation
+- **Two tabs only: Explore and Rizz AI.** The Wishlist tab and heart buttons
+  were removed on purpose to keep the demo focused for hiring managers.
+- Screens sit side by side on one sliding track (`SlideStack`): smooth
+  page-turn motion between tabs and into pushed screens; each tab keeps its
+  scroll and state. Respects "reduce motion".
+- The page never scrolls; each screen scrolls inside its own panel.
+  `MobileContainer` is a 430px app frame (soft edge on wide screens).
+- The phone's back gesture works: it closes pushed screens and sheets
+  instead of leaving the app.
+- Brand: name **Tricity Auto**, colour **brown `#8b5a2b`** (token `brand`),
+  font Plus Jakarta Sans.
+
+### Explore tab
+- Top bar: notifications (left), "Tricity Auto" wordmark, profile (right;
+  shows initials when signed in).
+- City pills: All / Chandigarh / Panchkula / Mohali.
+  - **All**: one sideways carousel per city.
+  - **One city**: that city's full inventory as a sortable vertical list.
+- Tapping a city's heading/arrow pushes a **city list page** with a back arrow.
+- **List cards**: image placeholder; name with the price opposite it;
+  year · owners and location; chips for km / fuel / gearbox. Small cards show
+  year · km · fuel.
+- **Sort** (bottom sheet): Recommended (demand first), Price low→high,
+  Price high→low, Lowest km, Newest first. Shared across cities for the
+  session. Unknown values sort last; ties keep a fixed order.
+- **Demand tags**: "Most searched" / "Most booked" on 4 of 15 cars (sample
+  values, meant to come from real search and booking counts). Ratings,
+  "Guest Favourite"/"Popular" badges and the "total" price label were removed.
+- **Notifications** (bell): test-drive updates only (booked / rescheduled /
+  cancelled). Empty state for now; message formatting is built
+  (`utils/notificationText.ts`, `types/notification.ts`).
+
+### Profile (bottom sheet with a domed top, kept inside the app frame)
+- **Guests**: "Continue with Google", or email, then password.
+  **One step does both sign-in and sign-up**: a known email signs in (the
+  password must match), a new email creates the account. New email accounts
+  stay on the profile to add a name.
+- **Signed in**: avatar initials, editable Name (inline "Saved"), Email
+  (read-only), Sign out.
+- All auth goes through the `AuthService` interface in
+  `src/services/authService.ts`. **The current implementation is a local
+  development stand-in** (accounts in localStorage, salted SHA-256; not
+  secure). Google is simulated as a fixed "Google User" account.
+
+### Rizz AI tab
+- ChatGPT/Claude-style chat: empty top, "How can I help you today?",
+  4 suggestion chips, user bubbles on the right, assistant replies with a
+  typing indicator, and car result rows.
+- Composer with **voice input** (Web Speech API, en-IN; Chrome, Edge,
+  Safari) via the mic in the right corner. Microphone permission is declared
+  in `metadata.json` for AI Studio.
+- **Replies are currently a local rule-based stand-in**:
+  `generateRizzReply()` in `src/utils/rizzReplies.ts` parses city, sector,
+  fuel, gearbox, body type and budget ("under 10 lakh") over the sample cars.
+  It is NOT real AI or RAG yet.
+- Chat state lives in `hooks/useRizzChat.ts` and survives tab switches.
+
+### First-visit guide
+- First visit only, about 1.5s after load, on the Explore home with nothing
+  open: a light blur over the app except the Rizz AI tab (pulsing ring), a
+  hand moving down to it, and a card ("Try Rizz AI" / "Not now").
+- Shown once (remembered as soon as it appears). Never shown to existing users
+  (signed in, has an account, earlier-version data) or to anyone who opens
+  Rizz AI first. Logic is in `utils/firstVisitGuide.ts`.
+
+### Data model (sample)
+- `src/data/sampleVehicles.ts`: 15 cars, 5 per city.
+- `VehicleListing` (`src/types/vehicle.ts`) fields: `id`, `name`, `city`,
+  `area`, `fuel`, `transmission`, `priceAmount` ("₹12.45 L"), plus optional
+  `year`, `kmDriven`, `owners`, `category` (SUV/Sedan/City) and `demandTag`.
+  Year, km and owners are placeholder values.
+- No images yet (grey placeholders).
+
+## Where the backend plugs in
+
+| Concern | Replace / implement | UI already done |
+|---|---|---|
+| Inventory | `src/data/sampleVehicles.ts` → fetch from backend; map to `VehicleListing` | Cards, lists, sort, city filter |
+| Car photos | Add an image URL field to `VehicleListing`; render it in `VehicleCard` (placeholder div today) | Card layout |
+| Auth | New `AuthService` implementation (e.g. Supabase); swap `authService` export | Profile sheet |
+| Rizz AI | Replace `generateRizzReply()` with a call to the RAG backend (ideally streaming) | Chat, voice, result rows |
+| Notifications | Feed `TestDriveNotification[]` from the bookings table (`NO_NOTIFICATIONS` in `App.tsx`) | Inbox UI |
+
+## Next steps (decided for the next session)
+
+1. **Backend integration**: connect the app to the backend (Supabase is the
+   likely choice; a `bookings` table already exists there).
+2. **Connect the inventory**: load the owner's prepared inventory (car
+   details plus policies) into the app in place of the sample data.
+3. **Add pictures** to every card (list, carousel, chat rows).
+4. **Real Rizz AI (RAG)**:
+   - Retrieval: vector search, keyword search, **hybrid search**, and
+     re-ranking if needed.
+   - Context engineering: what is retrieved, how chunks are built, and how
+     results reach the model.
+   - Prompt engineering and a written **system prompt**.
+   - **Guardrails**: stay on cars and policies, no made-up prices or cars,
+     cite the source listing or policy, and handle out-of-scope questions.
+   - Keep the API key server-side (never in the browser).
+
+### Bring to the next session
+- The inventory file or table and its columns; where the policy documents live.
+- Where the car photos are stored (Supabase Storage, a CDN, or URLs in the data).
+- Supabase project URL; the chosen LLM and embedding model.
+- API keys go through the environment's secure credential form, **not pasted
+  into chat**.
+
+### Known decisions and caveats
+- Supabase does not reveal whether an email exists, so the one-step auth
+  becomes "try sign-in, else sign-up". Wrong-password feedback is then less
+  precise (a security vs clarity trade-off to decide).
+- Google sign-in may be blocked inside AI Studio's preview iframe; test it on
+  the Vercel deployment.
+- The guide card calls Rizz AI "the RAG assistant", so connect real RAG before
+  sharing the link with hiring managers.
