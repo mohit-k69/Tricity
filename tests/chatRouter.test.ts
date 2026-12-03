@@ -1,0 +1,493 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {
+  createSupabaseStore,
+  matchCarsArgs,
+  type QueryBuilder,
+  type SupabaseLike,
+} from '../supabase/functions/chat/db.ts';
+import {
+  answerChat,
+  BadRequestError,
+  MAX_TOOL_ROUNDS,
+  parseModelAnswer,
+} from '../supabase/functions/chat/handler.ts';
+import type {
+  CompletionRequest,
+  CompletionResult,
+  ToolCall,
+} from '../supabase/functions/chat/openrouter.ts';
+import {createOpenRouter} from '../supabase/functions/chat/openrouter.ts';
+import {SYSTEM_PROMPT} from '../supabase/functions/chat/prompt.ts';
+import {
+  carResultForModel,
+  chooseCarSearchMode,
+  EMBEDDING_DIMENSIONS,
+  ilikeContains,
+  normalizeCarSearchArgs,
+  ROUTER_TOOLS,
+  searchCars,
+  searchPolicies,
+  type CarFilters,
+  type CarRow,
+  type PolicyRow,
+  type RetrievalStore,
+} from '../supabase/functions/chat/router.ts';
+
+const vector = () => Array.from({length: EMBEDDING_DIMENSIONS}, (_, i) => (i === 0 ? 1 : 0));
+
+const car = (id: string, extra: Partial<CarRow> = {}): CarRow => ({
+  id,
+  make: 'Hyundai',
+  model: 'Creta',
+  variant: 'SX',
+  year: 2022,
+  price_inr: 1452000,
+  fuel_type: 'Petrol',
+  transmission: 'Automatic',
+  body_type: 'SUV',
+  seating_capacity: 5,
+  mileage_kmpl: 17,
+  ev_range_km: null,
+  city: 'Mohali',
+  sector_location: 'Phase 8B',
+  stock_status: 'available',
+  color: 'White',
+  summary_description: null,
+  image_url: null,
+  ...extra,
+});
+
+const policy = (doc_name: string, section_header: string, content = 'Rule text.'): PolicyRow => ({
+  id: null,
+  doc_name,
+  section_header,
+  content,
+  similarity: 0.82,
+});
+
+/** A store and embedder that record every call. */
+function fakes({cars = [car('A')], policies = [] as PolicyRow[], embedFails = false} = {}) {
+  const calls: {fn: string; filters?: CarFilters; limit: number}[] = [];
+  const embedded: string[] = [];
+  const store: RetrievalStore = {
+    keywordSearchCars: async (filters, limit) => {
+      calls.push({fn: 'keyword', filters, limit});
+      return cars;
+    },
+    matchCars: async (embedding, filters, limit) => {
+      assert.equal(embedding.length, EMBEDDING_DIMENSIONS);
+      calls.push({fn: 'match_cars', filters, limit});
+      return cars.map((row) => ({...row, similarity: 0.91}));
+    },
+    matchPolicyChunks: async (embedding, limit) => {
+      assert.equal(embedding.length, EMBEDDING_DIMENSIONS);
+      calls.push({fn: 'match_policy_chunks', limit});
+      return policies.slice(0, limit);
+    },
+  };
+  const embed = async (text: string) => {
+    embedded.push(text);
+    if (embedFails) throw new Error('OpenRouter down');
+    return vector();
+  };
+  return {store, embed, calls, embedded};
+}
+
+// --- Tool definitions -------------------------------------------------------
+
+test('router exposes search_cars (semantic_query + filters) and search_policies (query)', () => {
+  const [cars, policies] = ROUTER_TOOLS;
+  assert.equal(cars.function.name, 'search_cars');
+  assert.deepEqual(
+    new Set(Object.keys(cars.function.parameters.properties)),
+    new Set([
+      'body_type',
+      'city',
+      'fuel_type',
+      'make',
+      'max_price_inr',
+      'model',
+      'seating_capacity',
+      'semantic_query',
+      'stock_status',
+      'transmission',
+    ]),
+  );
+  assert.equal(policies.function.name, 'search_policies');
+  assert.deepEqual(policies.function.parameters.required, ['query']);
+});
+
+// --- Argument cleaning ------------------------------------------------------
+
+test('arguments: nulls and blanks dropped, price in lakh fixed, status checked', () => {
+  assert.deepEqual(
+    normalizeCarSearchArgs(
+      JSON.stringify({
+        semantic_query: '  ',
+        make: null,
+        body_type: ' SUV ',
+        city: 'any',
+        max_price_inr: 20,
+        seating_capacity: '7',
+        stock_status: 'Available',
+      }),
+    ),
+    {
+      filters: {
+        body_type: 'SUV',
+        max_price_inr: 2_000_000,
+        seating_capacity: 7,
+        stock_status: 'available',
+      },
+    },
+  );
+  assert.deepEqual(normalizeCarSearchArgs({max_price_inr: 1_500_000, stock_status: 'gone'}), {
+    filters: {max_price_inr: 1_500_000},
+  });
+  assert.deepEqual(normalizeCarSearchArgs('not json'), {filters: {}});
+});
+
+test('ILIKE patterns match the buyer text literally', () => {
+  assert.equal(ilikeContains('Creta'), '%Creta%');
+  assert.equal(ilikeContains('50%_off\\'), '%50\\%\\_off\\\\%');
+});
+
+// --- Decision gate ----------------------------------------------------------
+
+test('decision gate: no semantic_query → keyword; with it → semantic or hybrid', () => {
+  assert.equal(chooseCarSearchMode({filters: {city: 'Mohali'}}), 'keyword');
+  assert.equal(
+    chooseCarSearchMode({semantic_query: 'smooth highway ride', filters: {}}),
+    'semantic',
+  );
+  assert.equal(
+    chooseCarSearchMode({semantic_query: 'smooth highway ride', filters: {body_type: 'SUV'}}),
+    'hybrid',
+  );
+});
+
+test('keyword mode skips the embedding API and queries cars directly (limit 5)', async () => {
+  const deps = fakes();
+  const result = await searchCars({fuel_type: 'Diesel', city: 'Mohali'}, deps);
+  assert.equal(result.mode, 'keyword');
+  assert.deepEqual(deps.embedded, []);
+  assert.deepEqual(deps.calls, [
+    {fn: 'keyword', filters: {fuel_type: 'Diesel', city: 'Mohali'}, limit: 5},
+  ]);
+});
+
+test('hybrid mode embeds semantic_query and sends the filters to match_cars', async () => {
+  const deps = fakes();
+  const result = await searchCars(
+    {semantic_query: 'comfortable for Shimla drives', body_type: 'SUV', max_price_inr: 2_000_000},
+    deps,
+  );
+  assert.equal(result.mode, 'hybrid');
+  assert.deepEqual(deps.embedded, ['comfortable for Shimla drives']);
+  assert.deepEqual(deps.calls, [
+    {fn: 'match_cars', filters: {body_type: 'SUV', max_price_inr: 2_000_000}, limit: 5},
+  ]);
+  assert.equal(result.cars[0].similarity, 0.91);
+});
+
+test('if embedding fails, car search falls back to keyword mode', async () => {
+  const deps = fakes({embedFails: true});
+  const result = await searchCars({semantic_query: 'quiet cabin', city: 'Panchkula'}, deps);
+  assert.equal(result.mode, 'keyword');
+  assert.equal(result.fallback, 'embedding_failed');
+  assert.deepEqual(
+    deps.calls.map((call) => call.fn),
+    ['keyword'],
+  );
+});
+
+test('policy search embeds the query and returns the top 4 sections', async () => {
+  const policies = ['A', 'B', 'C', 'D', 'E'].map((name) => policy(`${name} Policy`, 'Rules'));
+  const deps = fakes({policies});
+  const result = await searchPolicies({query: 'refund after RC transfer'}, deps);
+  assert.deepEqual(deps.embedded, ['refund after RC transfer']);
+  assert.deepEqual(deps.calls, [{fn: 'match_policy_chunks', limit: 4}]);
+  assert.equal(result.sections.length, 4);
+});
+
+test('the model sees lakh prices, km/kg for CNG, and a nudge to relax filters on no match', () => {
+  const seen = carResultForModel({
+    mode: 'keyword',
+    filters: {fuel_type: 'CNG'},
+    cars: [car('E', {fuel_type: 'CNG', mileage_kmpl: 26.1, price_inr: 950000})],
+  });
+  const [first] = seen.cars as {price: string; efficiency: string}[];
+  assert.equal(first.price, '₹9.50 Lakh');
+  assert.equal(first.efficiency, '26.1 km/kg');
+  const empty = carResultForModel({
+    mode: 'keyword',
+    filters: {color: 'Black'} as CarFilters,
+    cars: [],
+  });
+  assert.match(String(empty.no_match), /search again/);
+});
+
+// --- Supabase layer ---------------------------------------------------------
+
+test('keyword SQL: ILIKE on text filters, exact seats/status, price ceiling, cheapest first', async () => {
+  const steps: unknown[][] = [];
+  const builder: QueryBuilder = {
+    ilike: (...args) => (steps.push(['ilike', ...args]), builder),
+    eq: (...args) => (steps.push(['eq', ...args]), builder),
+    lte: (...args) => (steps.push(['lte', ...args]), builder),
+    order: (...args) => (steps.push(['order', ...args]), builder),
+    limit: (...args) => (steps.push(['limit', ...args]), builder),
+    // A fake supabase-js builder, which is awaitable like the real one.
+    // oxlint-disable-next-line unicorn/no-thenable
+    then: (resolve) => Promise.resolve({data: [car('A')], error: null}).then(resolve),
+  };
+  const client: SupabaseLike = {
+    from: (table) => ({
+      select: (columns) => {
+        steps.push(['from', table, columns.includes('embedding')]);
+        return builder;
+      },
+    }),
+    rpc: async () => ({data: [], error: null}),
+  };
+  const rows = await createSupabaseStore(client).keywordSearchCars(
+    {
+      make: 'Maruti',
+      body_type: 'MUV',
+      seating_capacity: 7,
+      max_price_inr: 1_000_000,
+      stock_status: 'available',
+    },
+    5,
+  );
+  assert.equal(rows.length, 1);
+  assert.deepEqual(steps, [
+    ['from', 'cars', false],
+    ['ilike', 'make', '%Maruti%'],
+    ['ilike', 'body_type', '%MUV%'],
+    ['eq', 'seating_capacity', 7],
+    ['lte', 'price_inr', 1_000_000],
+    ['eq', 'stock_status', 'available'],
+    ['order', 'price_inr', {ascending: true}],
+    ['order', 'id', {ascending: true}],
+    ['limit', 5],
+  ]);
+});
+
+test('match_cars RPC receives every filter (null when unused)', async () => {
+  const rpcCalls: [string, Record<string, unknown>][] = [];
+  const client = {
+    from: () => {
+      throw new Error('not used');
+    },
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      rpcCalls.push([fn, args]);
+      return {data: [], error: null};
+    },
+  } as unknown as SupabaseLike;
+  await createSupabaseStore(client).matchCars(vector(), {city: 'Mohali'}, 5);
+  const [[fn, args]] = rpcCalls;
+  assert.equal(fn, 'match_cars');
+  assert.deepEqual(Object.keys(args), Object.keys(matchCarsArgs([], {}, 5)));
+  assert.equal(args.filter_city, 'Mohali');
+  assert.equal(args.filter_make, null);
+  assert.equal(args.match_count, 5);
+
+  const failing = {
+    rpc: async () => ({data: null, error: {message: 'function does not exist'}}),
+  } as unknown as SupabaseLike;
+  await assert.rejects(
+    createSupabaseStore(failing).matchPolicyChunks(vector(), 4),
+    /match_policy_chunks failed/,
+  );
+});
+
+// --- OpenRouter client ------------------------------------------------------
+
+test('OpenRouter: chat model with tools, embedding model for vectors', async () => {
+  const requests: {url: string; body: Record<string, unknown>}[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string);
+    requests.push({url, body});
+    return new Response(
+      JSON.stringify(
+        url.endsWith('/embeddings')
+          ? {data: [{embedding: vector()}]}
+          : {
+              choices: [
+                {
+                  message: {
+                    content: null,
+                    tool_calls: [
+                      {
+                        id: 't1',
+                        type: 'function',
+                        function: {name: 'search_cars', arguments: '{}'},
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+      ),
+    );
+  }) as unknown as typeof fetch;
+  const client = createOpenRouter({apiKey: 'k', fetchImpl});
+  const completion = await client.complete({
+    messages: [{role: 'user', content: 'hi'}],
+    tools: ROUTER_TOOLS,
+  });
+  const embedding = await client.embed('quiet cabin');
+  assert.equal(requests[0].body.model, 'openai/gpt-5.6-luna');
+  assert.equal(requests[0].body.tool_choice, 'auto');
+  assert.equal(completion.toolCalls[0].function.name, 'search_cars');
+  assert.equal(requests[1].body.model, 'openai/text-embedding-3-small');
+  assert.equal(embedding.length, 1536);
+});
+
+// --- Full turn --------------------------------------------------------------
+
+const toolCall = (id: string, name: string, args: unknown): ToolCall => ({
+  id,
+  type: 'function',
+  function: {name, arguments: JSON.stringify(args)},
+});
+
+/** A scripted model: returns `script[n]` on the n-th call and records requests. */
+function scriptedModel(script: CompletionResult[]) {
+  const requests: CompletionRequest[] = [];
+  const complete = async (request: CompletionRequest) => {
+    requests.push({...request, messages: [...request.messages]});
+    return script[Math.min(requests.length - 1, script.length - 1)];
+  };
+  return {complete, requests};
+}
+
+test('a turn: route to tools, then answer with only real cars and retrieved citations', async () => {
+  const deps = fakes({
+    cars: [car('A'), car('B', {model: 'Venue'})],
+    policies: [
+      policy('Test Drive Policy', 'Eligibility', 'Only available cars can be test driven.'),
+    ],
+  });
+  const model = scriptedModel([
+    {
+      content: null,
+      toolCalls: [
+        toolCall('c1', 'search_cars', {
+          semantic_query: 'family trips to Kasauli',
+          body_type: 'SUV',
+        }),
+        toolCall('c2', 'search_policies', {query: 'test drive rules'}),
+      ],
+    },
+    {
+      content: JSON.stringify({
+        lead_text: 'Here are the closest matches for you:',
+        cars: ['B', 'A', 'MADE-UP'],
+        follow_up: 'The Creta is roomier. Shall I book a drive?',
+        citations: [
+          {doc_name: 'Test Drive Policy', section_header: 'Eligibility'},
+          {doc_name: 'Imaginary Policy', section_header: 'X'},
+        ],
+      }),
+      toolCalls: [],
+    },
+  ]);
+  const response = await answerChat(
+    {
+      message: 'SUV for family trips',
+      history: [
+        {role: 'user', content: 'hi'},
+        {role: 'system', content: 'x'},
+      ],
+    },
+    {...deps, complete: model.complete},
+  );
+
+  assert.deepEqual(
+    response.cars.map((row) => row.id),
+    ['B', 'A'],
+  );
+  assert.equal(response.lead_text, 'Here are the closest matches for you:');
+  assert.equal(
+    response.reply,
+    'Here are the closest matches for you:\n\nThe Creta is roomier. Shall I book a drive?',
+  );
+  assert.deepEqual(response.citations, [
+    {
+      title: 'Test Drive Policy · Eligibility',
+      doc_name: 'Test Drive Policy',
+      section_header: 'Eligibility',
+      snippet: 'Only available cars can be test driven.',
+    },
+  ]);
+  assert.deepEqual(response.router, [
+    {tool: 'search_cars', mode: 'hybrid', result_count: 2},
+    {tool: 'search_policies', mode: 'semantic', result_count: 1},
+  ]);
+
+  // First call: system prompt + allowed history + question, with tools.
+  const first = model.requests[0];
+  assert.equal(first.messages[0].content, SYSTEM_PROMPT);
+  assert.deepEqual(
+    first.messages.slice(1).map((m) => m.role),
+    ['user', 'user'],
+  );
+  assert.ok(first.tools?.length);
+  // Second call carries the tool results back to the model.
+  const toolMessages = model.requests[1].messages.filter((m) => m.role === 'tool');
+  assert.equal(toolMessages.length, 2);
+});
+
+test('the model must answer after the last tool round; a tool error is not fatal', async () => {
+  const deps = fakes();
+  deps.store.keywordSearchCars = async () => {
+    throw new Error('db down');
+  };
+  const loop = toolCall('c', 'search_cars', {city: 'Mohali'});
+  const model = scriptedModel([
+    ...Array.from({length: MAX_TOOL_ROUNDS}, () => ({content: null, toolCalls: [loop]})),
+    {
+      content:
+        '{"lead_text": "Search is down right now.", "cars": [], "follow_up": "Try again shortly?"}',
+      toolCalls: [],
+    },
+  ]);
+  const response = await answerChat(
+    {message: 'cars in Mohali'},
+    {...deps, complete: model.complete},
+  );
+  assert.equal(model.requests.length, MAX_TOOL_ROUNDS + 1);
+  assert.equal(model.requests.at(-1)!.tools, undefined);
+  assert.equal(response.lead_text, 'Search is down right now.');
+  assert.ok(response.router.every((trace) => trace.error));
+});
+
+test('greetings answer without tools; plain text and bad requests are handled', async () => {
+  const deps = fakes();
+  const plain = scriptedModel([{content: 'Hi! I am Rizz.', toolCalls: []}]);
+  const response = await answerChat({message: 'hello'}, {...deps, complete: plain.complete});
+  assert.equal(response.reply, 'Hi! I am Rizz.');
+  assert.deepEqual(response.cars, []);
+  assert.deepEqual(deps.calls, []);
+
+  await assert.rejects(
+    answerChat({message: '  '}, {...deps, complete: plain.complete}),
+    BadRequestError,
+  );
+  assert.deepEqual(parseModelAnswer('```json\n{"lead_text":"Hi","cars":[{"id":7}]}\n```').carIds, [
+    '7',
+  ]);
+});
+
+// --- Prompt document stays in sync -----------------------------------------
+
+test('docs/RIZZ_SYSTEM_PROMPT.md shows the exact prompt the function uses', () => {
+  const doc = readFileSync(new URL('../docs/RIZZ_SYSTEM_PROMPT.md', import.meta.url), 'utf8');
+  const block = doc.match(/## System prompt\s+```text\n([\s\S]*?)\n```/);
+  assert.ok(block, 'the doc has a ```text block under "## System prompt"');
+  assert.equal(block[1], SYSTEM_PROMPT);
+});

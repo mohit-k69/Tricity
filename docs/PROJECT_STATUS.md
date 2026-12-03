@@ -28,6 +28,17 @@ _Last updated: 3 Dec 2026, end of the frontend phase._
   indicator; inline "Try again" on network / function errors. The local
   rule-based responder and sample cars were removed.
 
+## Update: chat Edge Function and query router in the repo
+
+- `supabase/functions/chat/` is the Rizz backend (Deno, OpenRouter). The
+  model calls `search_cars` / `search_policies`; `router.ts` picks Keyword /
+  SQL (no `semantic_query`: ILIKE + exact filters, cheapest first), Semantic
+  or Hybrid (`match_cars` RPC: filters first, then cosine similarity), and
+  `match_policy_chunks` for policies (top 4, cited by doc and section).
+- Migration `20261203120000_match_cars_and_policy_chunks.sql` (re)creates the
+  RPCs for the `vector(1536)` columns, service-role only.
+- How it works, deploy steps and the prompt: `docs/RIZZ_SYSTEM_PROMPT.md`.
+
 ## Update: Rizz identity and card-first replies
 
 - **Rizz introduces himself** on the empty chat screen as Tricity AutoHub's
@@ -38,9 +49,8 @@ _Last updated: 3 Dec 2026, end of the frontend phase._
   then sources (`assistantLayout()` in `utils/chatText.ts`). The service reads
   `lead_text` / `intro` (above the cards) and `follow_up` / `reply` (below);
   a single `reply` string is split after its first sentence.
-- **System prompt** for the `chat` Edge Function: `docs/RIZZ_SYSTEM_PROMPT.md`
-  (identity, show-don't-repeat, acknowledge → pivot → ask, ₹ Lakh / km/kg
-  formatting, scope / policy / privacy guardrails, JSON response contract).
+- **System prompt** for the `chat` Edge Function: now in
+  `supabase/functions/chat/prompt.ts`, shown in `docs/RIZZ_SYSTEM_PROMPT.md`.
 
 The sections below describe the earlier frontend phase.
 

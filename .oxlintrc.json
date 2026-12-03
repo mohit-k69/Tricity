@@ -33,5 +33,12 @@
     "react/exhaustive-effect-dependencies": "off",
     // SpeechRecognition handlers are set once on a fresh instance per session.
     "unicorn/prefer-add-event-listener": "off"
-  }
+  },
+  "overrides": [
+    {
+      // Edge Function logs go to the Supabase function logs.
+      "files": ["supabase/functions/**"],
+      "rules": {"no-console": "off"}
+    }
+  ]
 }

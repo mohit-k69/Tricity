@@ -1,0 +1,94 @@
+/** Minimal OpenRouter client (OpenAI-compatible chat completions and embeddings). */
+
+export const OPENROUTER_URL = 'https://openrouter.ai/api/v1';
+export const DEFAULT_CHAT_MODEL = 'openai/gpt-5.6-luna';
+export const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small';
+const REQUEST_TIMEOUT_MS = 25_000;
+
+export interface ToolCall {
+  id: string;
+  type: 'function';
+  function: {name: string; arguments: string};
+}
+
+export type LlmMessage =
+  | {role: 'system' | 'user'; content: string}
+  | {role: 'assistant'; content: string | null; tool_calls?: ToolCall[]}
+  | {role: 'tool'; tool_call_id: string; content: string};
+
+export interface CompletionRequest {
+  messages: LlmMessage[];
+  tools?: readonly unknown[];
+}
+
+export interface CompletionResult {
+  content: string | null;
+  toolCalls: ToolCall[];
+}
+
+export type Complete = (request: CompletionRequest) => Promise<CompletionResult>;
+
+export interface OpenRouterOptions {
+  apiKey: string;
+  chatModel?: string;
+  embeddingModel?: string;
+  /** Sent as HTTP-Referer / X-Title so OpenRouter can attribute usage. */
+  appUrl?: string;
+  appTitle?: string;
+  fetchImpl?: typeof fetch;
+}
+
+export function createOpenRouter({
+  apiKey,
+  chatModel = DEFAULT_CHAT_MODEL,
+  embeddingModel = DEFAULT_EMBEDDING_MODEL,
+  appUrl,
+  appTitle = 'Tricity AutoHub',
+  fetchImpl = (...args) => fetch(...args),
+}: OpenRouterOptions) {
+  const post = async (path: string, body: unknown): Promise<Record<string, unknown>> => {
+    const response = await fetchImpl(`${OPENROUTER_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'X-Title': appTitle,
+        ...(appUrl ? {'HTTP-Referer': appUrl} : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`OpenRouter ${path} returned ${response.status}`);
+    }
+    return (await response.json()) as Record<string, unknown>;
+  };
+
+  const complete: Complete = async ({messages, tools}) => {
+    const body = await post('/chat/completions', {
+      model: chatModel,
+      messages,
+      ...(tools?.length ? {tools, tool_choice: 'auto', parallel_tool_calls: true} : {}),
+      response_format: {type: 'json_object'},
+    });
+    const choice = (
+      body.choices as {message?: {content?: unknown; tool_calls?: unknown}}[] | undefined
+    )?.[0];
+    const message = choice?.message ?? {};
+    return {
+      content: typeof message.content === 'string' ? message.content : null,
+      toolCalls: Array.isArray(message.tool_calls) ? (message.tool_calls as ToolCall[]) : [],
+    };
+  };
+
+  const embed = async (text: string): Promise<number[]> => {
+    const body = await post('/embeddings', {model: embeddingModel, input: text});
+    const vector = (body.data as {embedding?: unknown}[] | undefined)?.[0]?.embedding;
+    if (!Array.isArray(vector) || !vector.every((value) => typeof value === 'number')) {
+      throw new Error('OpenRouter returned no embedding');
+    }
+    return vector as number[];
+  };
+
+  return {complete, embed};
+}
