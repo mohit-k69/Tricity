@@ -35,6 +35,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
             id: nextMessageId(),
             role: 'assistant',
             text: reply.text,
+            ...(reply.intro ? {intro: reply.intro, followUp: reply.followUp ?? ''} : {}),
             cars: reply.cars,
             citations: reply.citations,
           },

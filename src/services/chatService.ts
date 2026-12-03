@@ -4,6 +4,7 @@ import {
   type ChatCitation,
   type ChatMessage,
   type ChatReply,
+  type ChatReplySections,
   type ChatTurn,
 } from '../types/chat.ts';
 
@@ -141,8 +142,38 @@ export function toCitation(raw: unknown): ChatCitation | null {
   return citation;
 }
 
+const INTRO_KEYS = ['lead_text', 'leadText', 'intro', 'lead', 'opening'] as const;
+const FOLLOW_UP_KEYS = ['follow_up', 'followUp', 'followup', 'follow_up_text'] as const;
+
+/** Non-empty parts as paragraphs. */
+const joinParagraphs = (...parts: (string | null | undefined)[]) =>
+  parts.filter((part): part is string => Boolean(part)).join('\n\n');
+
+/** `text` after a leading `prefix`, or null when it does not start with it. */
+function withoutPrefix(text: string, prefix: string): string | null {
+  return text.startsWith(prefix) ? text.slice(prefix.length).trim() : null;
+}
+
+/**
+ * The reply as one text plus, when the backend sent an opener (`lead_text` /
+ * `intro`), the opener and everything meant for below the cars. With an
+ * opener, `reply` is read as the follow-up (repeating the opener is fine).
+ */
+function replySections(
+  reply: string,
+  intro: string | undefined,
+  followUp: string | undefined,
+): ChatReplySections & {text: string} {
+  const extra = followUp && !reply.includes(followUp) ? followUp : undefined;
+  if (!intro) return {text: joinParagraphs(reply, extra)};
+
+  const afterIntro = reply === intro ? '' : (withoutPrefix(reply, intro) ?? reply);
+  const below = joinParagraphs(afterIntro, extra);
+  return {text: joinParagraphs(intro, below), intro, followUp: below};
+}
+
 /** Reads the reply text, citations and recommended cars from the response body. */
-export function parseChatResponse(body: unknown): {
+export function parseChatResponse(body: unknown): ChatReplySections & {
   text: string;
   citations: ChatCitation[];
   cars: Car[];
@@ -152,7 +183,7 @@ export function parseChatResponse(body: unknown): {
   const source = isObject(body.data) ? {...body, ...body.data} : body;
 
   const message = source.message;
-  const text =
+  const reply =
     firstString(source, ['reply', 'answer', 'response', 'text', 'content', 'output']) ??
     (typeof message === 'string'
       ? message.trim()
@@ -160,6 +191,11 @@ export function parseChatResponse(body: unknown): {
         ? firstString(message, ['content', 'text'])
         : undefined) ??
     '';
+  const sections = replySections(
+    reply,
+    firstString(source, INTRO_KEYS),
+    firstString(source, FOLLOW_UP_KEYS),
+  );
 
   const citations: ChatCitation[] = [];
   const seen = new Set<string>();
@@ -186,6 +222,8 @@ export function parseChatResponse(body: unknown): {
     'recommendedCars',
     'recommendations',
     'vehicles',
+    'car_ids',
+    'carIds',
   ])) {
     const car = toChatCar(raw);
     if (car && !carIds.has(car.id)) {
@@ -194,8 +232,11 @@ export function parseChatResponse(body: unknown): {
     }
   }
 
-  return {text, citations, cars};
+  return {...sections, citations, cars};
 }
+
+/** Opener when the backend sent cars but no words. */
+export const FALLBACK_CARS_INTRO = 'Here are the closest matches for you:';
 
 /** Friendly wording for each failure; shown inline with a retry button. */
 export const CHAT_ERROR_MESSAGES = {
@@ -306,11 +347,7 @@ export function createChatService({
       const cars = await withLiveCars(parsed.cars, lookupCars);
       if (!parsed.text && cars.length === 0)
         throw new ChatError('empty', CHAT_ERROR_MESSAGES.empty);
-      return {
-        text: parsed.text || 'Here are some cars that match what you asked for.',
-        citations: parsed.citations,
-        cars,
-      };
+      return {...parsed, text: parsed.text || FALLBACK_CARS_INTRO, cars};
     },
   };
 }

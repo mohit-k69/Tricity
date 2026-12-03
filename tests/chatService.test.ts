@@ -4,6 +4,7 @@ import {
   buildChatBody,
   chatHeaders,
   createChatService,
+  FALLBACK_CARS_INTRO,
   MAX_HISTORY_TURNS,
   parseChatResponse,
   recentHistory,
@@ -155,6 +156,54 @@ test('parses the common reply / citation / car field names', () => {
   assert.equal(parseChatResponse({message: {role: 'assistant', content: 'Hi'}}).text, 'Hi');
   assert.equal(parseChatResponse({data: {reply: 'Nested'}}).text, 'Nested');
   assert.equal(parseChatResponse('Plain text').text, 'Plain text');
+});
+
+test('structured replies: lead_text / intro above the cars, follow_up / reply below', () => {
+  // lead_text + reply: the reply is the follow-up.
+  const leadAndReply = parseChatResponse({
+    lead_text: "We don't have a black SUV under ₹20 lakh right now, but here are our options:",
+    reply: 'Would you be open to other colours?',
+    car_ids: ['CAR-001'],
+  });
+  assert.equal(
+    leadAndReply.intro,
+    "We don't have a black SUV under ₹20 lakh right now, but here are our options:",
+  );
+  assert.equal(leadAndReply.followUp, 'Would you be open to other colours?');
+  assert.equal(
+    leadAndReply.text,
+    "We don't have a black SUV under ₹20 lakh right now, but here are our options:\n\nWould you be open to other colours?",
+  );
+  assert.deepEqual(
+    leadAndReply.cars.map((car) => car.id),
+    ['CAR-001'],
+  );
+
+  // intro + full reply that repeats it + follow_up: no duplication.
+  const all = parseChatResponse({
+    intro: 'Here are the closest matches for you:',
+    reply: 'Here are the closest matches for you: the Creta is roomier.',
+    follow_up: 'Shall I book a test drive?',
+  });
+  assert.equal(all.intro, 'Here are the closest matches for you:');
+  assert.equal(all.followUp, 'the Creta is roomier.\n\nShall I book a test drive?');
+
+  // follow_up without an opener is appended to the single reply text.
+  const noIntro = parseChatResponse({reply: 'Two picks.', follow_up: 'Petrol or diesel?'});
+  assert.equal(noIntro.text, 'Two picks.\n\nPetrol or diesel?');
+  assert.equal(noIntro.intro, undefined);
+
+  // Old single-string replies are unchanged.
+  assert.deepEqual(parseChatResponse({reply: 'Hi'}), {text: 'Hi', citations: [], cars: []});
+});
+
+test('cars with no words get a short opener', async () => {
+  const {fetchImpl} = fakeFetch(() => json({cars: [{id: 'A'}]}));
+  const reply = await service({
+    fetchImpl,
+    lookupCars: async () => new Map([['A', liveCar('A')]]),
+  }).sendMessage('picks?', []);
+  assert.equal(reply.text, FALLBACK_CARS_INTRO);
 });
 
 test('recommended cars come from the live inventory, in the backend order', async () => {

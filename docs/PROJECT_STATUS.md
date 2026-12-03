@@ -28,6 +28,20 @@ _Last updated: 3 Dec 2026, end of the frontend phase._
   indicator; inline "Try again" on network / function errors. The local
   rule-based responder and sample cars were removed.
 
+## Update: Rizz identity and card-first replies
+
+- **Rizz introduces himself** on the empty chat screen as Tricity AutoHub's
+  AI buying advisor (compares cars across the Tricity, explains financing /
+  trade-in / warranty policies, books test drives).
+- **Card-first replies**: when a reply has cars, the bubble shows a one-line
+  opener, then the car cards, then the comparison and follow-up question,
+  then sources (`assistantLayout()` in `utils/chatText.ts`). The service reads
+  `lead_text` / `intro` (above the cards) and `follow_up` / `reply` (below);
+  a single `reply` string is split after its first sentence.
+- **System prompt** for the `chat` Edge Function: `docs/RIZZ_SYSTEM_PROMPT.md`
+  (identity, show-don't-repeat, acknowledge → pivot → ask, ₹ Lakh / km/kg
+  formatting, scope / policy / privacy guardrails, JSON response contract).
+
 The sections below describe the earlier frontend phase.
 
 ## What this is

@@ -7,6 +7,16 @@ const SUGGESTIONS = [
   'Electric cars',
 ] as const;
 
+/** Rizz's introduction, shown before the first message. */
+const RIZZ_GREETING = {
+  title: "Hi, I'm Rizz",
+  role: "Tricity AutoHub's AI buying advisor",
+  description: [
+    'I compare cars across Chandigarh, Mohali and Panchkula, and explain our financing, trade-in and warranty policies.',
+    "When one catches your eye, I'll help you book a test drive.",
+  ],
+} as const;
+
 /** Greeting and suggestion chips shown before the first message. */
 export function ChatEmptyState({onPickSuggestion}: {onPickSuggestion: (text: string) => void}) {
   return (
@@ -18,10 +28,11 @@ export function ChatEmptyState({onPickSuggestion}: {onPickSuggestion: (text: str
         <Sparkles className="h-[22px] w-[22px]" strokeWidth={1.75} />
       </div>
       <h1 className="mt-4 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-primary">
-        How can I help you today?
+        {RIZZ_GREETING.title}
       </h1>
-      <p className="mt-1.5 max-w-[280px] text-[14px] leading-relaxed text-ink-secondary">
-        Ask about cars across Chandigarh, Panchkula and Mohali.
+      <p className="mt-1 text-[13.5px] font-medium text-brand">{RIZZ_GREETING.role}</p>
+      <p className="mt-2 max-w-[300px] text-pretty text-[14px] leading-relaxed text-ink-secondary">
+        {RIZZ_GREETING.description.join(' ')}
       </p>
 
       <div className="mt-6 grid w-full grid-cols-2 gap-2.5">

@@ -57,6 +57,8 @@ export function RizzAiScreen({
                 ) : message.role === 'assistant' ? (
                   <AssistantMessage
                     text={message.text}
+                    intro={message.intro}
+                    followUp={message.followUp}
                     cars={message.cars}
                     citations={message.citations}
                     onBookTestDrive={onBookTestDrive}
