@@ -28,11 +28,7 @@ export const CityListingsScreen = forwardRef<HTMLDivElement, CityListingsScreenP
         onScroll={onScroll}
         className="h-full overflow-y-auto overscroll-y-contain bg-white"
       >
-        <BackHeader
-          title={title}
-          onBack={onBack}
-          isScrolled={isScrolled}
-        />
+        <BackHeader title={title} onBack={onBack} isScrolled={isScrolled} />
         <main aria-label={title} className="pb-8 pt-1">
           <VehicleList
             key={city}

@@ -1,4 +1,12 @@
-import {ArrowLeft, CalendarDays, CalendarX2, CircleCheck, Loader2, MapPin, RotateCw} from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarDays,
+  CalendarX2,
+  CircleCheck,
+  Loader2,
+  MapPin,
+  RotateCw,
+} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import type {CarSummary} from '../api/cars';
 import {useAuth} from '../context/AuthContext';
@@ -52,7 +60,10 @@ export function MyBookingsView({titleId, onBack}: {titleId: string; onBack: () =
         <ArrowLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
         Profile
       </button>
-      <h2 id={titleId} className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-ink-primary">
+      <h2
+        id={titleId}
+        className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-ink-primary"
+      >
         My bookings
       </h2>
 
@@ -65,7 +76,12 @@ export function MyBookingsView({titleId, onBack}: {titleId: string; onBack: () =
         }
       >
         {notice ? (
-          <CircleCheck key={notice.id} className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} aria-hidden="true" />
+          <CircleCheck
+            key={notice.id}
+            className="h-[18px] w-[18px] shrink-0"
+            strokeWidth={2.2}
+            aria-hidden="true"
+          />
         ) : null}
         {notice?.text ?? ''}
       </p>
@@ -74,7 +90,11 @@ export function MyBookingsView({titleId, onBack}: {titleId: string; onBack: () =
         <div aria-busy="true" className="mt-4 flex flex-col gap-3">
           <span className="sr-only">Loading your bookings</span>
           {[0, 1].map((index) => (
-            <div key={index} aria-hidden="true" className="flex animate-pulse gap-3 rounded-2xl border border-border-hairline p-3">
+            <div
+              key={index}
+              aria-hidden="true"
+              className="flex animate-pulse gap-3 rounded-2xl border border-border-hairline p-3"
+            >
               <div className="h-14 w-14 shrink-0 rounded-xl bg-[#efefef]" />
               <div className="flex flex-1 flex-col gap-2 pt-1">
                 <div className="h-[13px] w-[60%] rounded-full bg-[#e9e9e9]" />
@@ -94,7 +114,11 @@ export function MyBookingsView({titleId, onBack}: {titleId: string; onBack: () =
             disabled={isFetching}
             className="mt-3 flex min-h-[40px] items-center gap-1.5 rounded-full border border-border-subtle bg-white px-4 text-[13.5px] font-semibold text-ink-primary transition-all duration-150 hover:border-[#b0b0b0] active:scale-[0.97] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
           >
-            <RotateCw className={`h-[14px] w-[14px] ${isFetching ? 'animate-spin' : ''}`} strokeWidth={2.2} aria-hidden="true" />
+            <RotateCw
+              className={`h-[14px] w-[14px] ${isFetching ? 'animate-spin' : ''}`}
+              strokeWidth={2.2}
+              aria-hidden="true"
+            />
             Try again
           </button>
         </div>
@@ -106,7 +130,9 @@ export function MyBookingsView({titleId, onBack}: {titleId: string; onBack: () =
           >
             <CalendarDays className="h-6 w-6" strokeWidth={1.75} />
           </span>
-          <p className="mt-3 text-[16px] font-semibold tracking-[-0.01em] text-ink-primary">No test drives yet</p>
+          <p className="mt-3 text-[16px] font-semibold tracking-[-0.01em] text-ink-primary">
+            No test drives yet
+          </p>
           <p className="mt-1 max-w-[270px] text-[14px] leading-relaxed text-ink-secondary">
             Tap "Book Test Drive" on any available car to book one.
           </p>
@@ -168,7 +194,9 @@ function BookingItem({
     setError(null);
     try {
       await remove.mutateAsync(booking.booking_id);
-      onNotice(booking.status === 'confirmed' ? `Test drive for ${carName} cancelled` : 'Booking removed');
+      onNotice(
+        booking.status === 'confirmed' ? `Test drive for ${carName} cancelled` : 'Booking removed',
+      );
     } catch (caught) {
       setError(bookingErrorMessage(caught));
     }
@@ -177,7 +205,11 @@ function BookingItem({
   return (
     <li className="rounded-2xl border border-border-hairline p-3">
       <div className="flex gap-3">
-        <CarImage src={car?.image_url ?? null} alt={carName} className="h-14 w-14 shrink-0 rounded-xl" />
+        <CarImage
+          src={car?.image_url ?? null}
+          alt={carName}
+          className="h-14 w-14 shrink-0 rounded-xl"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="min-w-0 truncate text-[14.5px] font-semibold tracking-[-0.01em] text-ink-primary">
@@ -186,7 +218,11 @@ function BookingItem({
             <StatusBadge status={booking.status} />
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-secondary">
-            <CalendarDays className="h-[13px] w-[13px] shrink-0" strokeWidth={2} aria-hidden="true" />
+            <CalendarDays
+              className="h-[13px] w-[13px] shrink-0"
+              strokeWidth={2}
+              aria-hidden="true"
+            />
             {formatBookingDate(booking.preferred_date)}
           </p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-secondary">
@@ -205,7 +241,9 @@ function BookingItem({
             try {
               await update.mutateAsync({bookingId: booking.booking_id, updates});
               onModeChange(null);
-              onNotice(`Rescheduled to ${formatBookingDate(updates.preferred_date)}, ${updates.showroom_city}`);
+              onNotice(
+                `Rescheduled to ${formatBookingDate(updates.preferred_date)}, ${updates.showroom_city}`,
+              );
               return null;
             } catch (caught) {
               return bookingErrorMessage(caught);
@@ -226,7 +264,9 @@ function BookingItem({
               aria-describedby={errorId}
               className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#c13515] text-[13.5px] font-semibold text-white transition-all duration-150 hover:bg-[#c13515]/90 active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c13515]/40 focus-visible:ring-offset-2"
             >
-              {remove.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              {remove.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : null}
               {booking.status === 'confirmed' ? 'Yes, cancel' : 'Yes, remove'}
             </button>
             <button
@@ -281,14 +321,18 @@ function RescheduleForm({
   isBusy: boolean;
   onCancel: () => void;
   /** Resolves to an error message, or null on success. */
-  onSubmit: (updates: {preferred_date: string; showroom_city: ShowroomCity}) => Promise<string | null>;
+  onSubmit: (updates: {
+    preferred_date: string;
+    showroom_city: ShowroomCity;
+  }) => Promise<string | null>;
 }) {
   const today = new Date();
   const minDate = toDbDate(today);
   const maxDate = dbDateAfter(today, MAX_DAYS_AHEAD);
   const [date, setDate] = useState<Date | null>(() => {
     // Start from the booked day, or tomorrow when that day has passed.
-    const booked = booking.preferred_date >= minDate ? booking.preferred_date : dbDateAfter(today, 1);
+    const booked =
+      booking.preferred_date >= minDate ? booking.preferred_date : dbDateAfter(today, 1);
     return fromDbDate(booked);
   });
   const [city, setCity] = useState<ShowroomCity>(booking.showroom_city);

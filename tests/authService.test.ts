@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createAuthService, type AuthClient} from '../src/services/authService.ts';
-import {initialsFor, isValidEmail, normalizeName, validatePassword} from '../src/utils/authValidation.ts';
+import {
+  initialsFor,
+  isValidEmail,
+  normalizeName,
+  validatePassword,
+} from '../src/utils/authValidation.ts';
 
 type Reply = {data: any; error: any};
 const ok = (user: any, withSession = true): Reply => ({
@@ -10,17 +15,35 @@ const ok = (user: any, withSession = true): Reply => ({
 });
 const fail = (error: any): Reply => ({data: {user: null, session: null}, error});
 
-const USER = {id: 'u1', email: 'asha@example.com', user_metadata: {}, app_metadata: {provider: 'email'}, identities: [{}]};
+const USER = {
+  id: 'u1',
+  email: 'asha@example.com',
+  user_metadata: {},
+  app_metadata: {provider: 'email'},
+  identities: [{}],
+};
 const INVALID = {code: 'invalid_credentials', message: 'Invalid login credentials', status: 400};
 
-function fakeClient(replies: {signIn: Reply; signUp?: Reply; updateUser?: Reply; signOut?: any; rpc?: any}) {
+function fakeClient(replies: {
+  signIn: Reply;
+  signUp?: Reply;
+  updateUser?: Reply;
+  signOut?: any;
+  rpc?: any;
+}) {
   const calls: string[] = [];
   const client = {
     auth: {
       signInWithPassword: async (c: any) => (calls.push(`signIn:${c.email}`), replies.signIn),
       signUp: async (c: any) => (calls.push(`signUp:${c.email}`), replies.signUp ?? fail(null)),
-      updateUser: async (c: any) => (calls.push(`update:${c.data.name}`), replies.updateUser ?? fail(null)),
-      signOut: async (o?: any) => (calls.push(`signOut:${o?.scope ?? 'default'}`), replies.signOut ?? {error: null}),
+      updateUser: async (c: any) => (
+        calls.push(`update:${c.data.name}`),
+        replies.updateUser ?? fail(null)
+      ),
+      signOut: async (o?: any) => (
+        calls.push(`signOut:${o?.scope ?? 'default'}`),
+        replies.signOut ?? {error: null}
+      ),
     },
     rpc: async (name: string) => (calls.push(`rpc:${name}`), replies.rpc ?? {error: null}),
   } as unknown as AuthClient;
@@ -55,11 +78,15 @@ test('"User already registered" means wrong password for an existing account', a
 
 test('a sign-up that returns a user with empty identities is also wrong-password', async () => {
   const {auth} = fakeClient({signIn: fail(INVALID), signUp: ok({...USER, identities: []}, false)});
-  await assert.rejects(auth.signInOrSignUp('asha@example.com', 'secret1'), {code: 'wrong-password'});
+  await assert.rejects(auth.signInOrSignUp('asha@example.com', 'secret1'), {
+    code: 'wrong-password',
+  });
 });
 
 test('other sign-in failures (network, rate limit) never create an account', async () => {
-  const {calls, auth} = fakeClient({signIn: fail({code: 'over_request_rate_limit', status: 429, message: 'x'})});
+  const {calls, auth} = fakeClient({
+    signIn: fail({code: 'over_request_rate_limit', status: 429, message: 'x'}),
+  });
   await assert.rejects(auth.signInOrSignUp('asha@example.com', 'secret1'), {code: 'unavailable'});
   assert.deepEqual(calls, ['signIn:asha@example.com']);
 });
@@ -89,20 +116,30 @@ test('update name stores it in user metadata', async () => {
   assert.deepEqual(calls, ['update:Asha Verma']);
 });
 
-test('delete account calls the backend function, then clears this device\'s session', async () => {
+test("delete account calls the backend function, then clears this device's session", async () => {
   const {calls, auth} = fakeClient({signIn: ok(USER)});
   await auth.deleteAccount();
   assert.deepEqual(calls, ['rpc:delete_my_account', 'signOut:local']);
 });
 
 test('delete account failures keep the session and say why', async () => {
-  const missing = fakeClient({signIn: ok(USER), rpc: {error: {code: 'PGRST202', message: 'not found'}}});
-  await assert.rejects(missing.auth.deleteAccount(), {code: 'unavailable', message: /isn't set up/});
+  const missing = fakeClient({
+    signIn: ok(USER),
+    rpc: {error: {code: 'PGRST202', message: 'not found'}},
+  });
+  await assert.rejects(missing.auth.deleteAccount(), {
+    code: 'unavailable',
+    message: /isn't set up/,
+  });
   const failed = fakeClient({signIn: ok(USER), rpc: {error: {code: '500', message: 'boom'}}});
   await assert.rejects(failed.auth.deleteAccount(), {code: 'unavailable'});
-  const loggedOut = fakeClient({signIn: ok(USER), rpc: {error: {code: '28000', message: 'Not signed in'}}});
+  const loggedOut = fakeClient({
+    signIn: ok(USER),
+    rpc: {error: {code: '28000', message: 'Not signed in'}},
+  });
   await assert.rejects(loggedOut.auth.deleteAccount(), {code: 'not-signed-in'});
-  for (const c of [missing, failed, loggedOut]) assert.deepEqual(c.calls, ['rpc:delete_my_account']);
+  for (const c of [missing, failed, loggedOut])
+    assert.deepEqual(c.calls, ['rpc:delete_my_account']);
 });
 
 test('validation helpers', () => {

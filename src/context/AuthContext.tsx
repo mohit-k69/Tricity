@@ -77,7 +77,10 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }, []);
 
   const continueWithGoogle = useCallback(async (): Promise<AuthResult> => {
-    throw new AuthError('unavailable', "Google sign-in isn't available yet. Please use your email.");
+    throw new AuthError(
+      'unavailable',
+      "Google sign-in isn't available yet. Please use your email.",
+    );
   }, []);
 
   const updateName = useCallback(async (name: string) => {

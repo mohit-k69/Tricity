@@ -1,4 +1,16 @@
-import {ArrowLeft, CalendarDays, Check, ChevronRight, CircleCheck, Eye, EyeOff, Loader2, LogOut, Mail, Trash2} from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Loader2,
+  LogOut,
+  Mail,
+  Trash2,
+} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import type {AuthState} from '../context/AuthContext';
 import {AuthError, type AuthResult} from '../types/auth';
@@ -26,9 +38,7 @@ interface ProfileSheetProps {
 const TITLE_ID = 'profile-sheet-title';
 
 function messageFor(error: unknown): string {
-  return error instanceof AuthError
-    ? error.message
-    : 'Something went wrong. Please try again.';
+  return error instanceof AuthError ? error.message : 'Something went wrong. Please try again.';
 }
 
 /**
@@ -68,7 +78,11 @@ export function ProfileSheet({isOpen, onClose, auth, onShowMessage}: ProfileShee
           onShowMessage={onShowMessage}
         />
       ) : (
-        <GuestView key={isOpen ? 'open' : 'closed'} auth={auth} onAuthenticated={handleAuthenticated} />
+        <GuestView
+          key={isOpen ? 'open' : 'closed'}
+          auth={auth}
+          onAuthenticated={handleAuthenticated}
+        />
       )}
     </BottomSheet>
   );
@@ -156,7 +170,10 @@ function GuestView({
           Use a different email
         </button>
 
-        <h2 id={TITLE_ID} className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-ink-primary">
+        <h2
+          id={TITLE_ID}
+          className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-ink-primary"
+        >
           Enter your password
         </h2>
         <p className="mt-1 flex items-center gap-1.5 text-[14px] text-ink-secondary">
@@ -167,7 +184,10 @@ function GuestView({
         {/* Hidden username keeps password managers pairing the right email. */}
         <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
 
-        <label htmlFor="profile-password" className="mt-5 block text-[13px] font-semibold text-ink-primary">
+        <label
+          htmlFor="profile-password"
+          className="mt-5 block text-[13px] font-semibold text-ink-primary"
+        >
           Password
         </label>
         <div className="relative mt-1.5">
@@ -200,9 +220,12 @@ function GuestView({
             )}
           </button>
         </div>
-        <p id="profile-password-help" className="mt-2 text-[12.5px] leading-relaxed text-ink-secondary">
-          New to Tricity Auto? We'll create your account with this password
-          (at least {MIN_PASSWORD_LENGTH} characters).
+        <p
+          id="profile-password-help"
+          className="mt-2 text-[12.5px] leading-relaxed text-ink-secondary"
+        >
+          New to Tricity Auto? We'll create your account with this password (at least{' '}
+          {MIN_PASSWORD_LENGTH} characters).
         </p>
 
         <ErrorText message={error} />
@@ -367,7 +390,9 @@ function SignedInView({
         onBack={() => {
           setIsViewingBookings(false);
           // Return focus to the row that opened the list.
-          window.requestAnimationFrame(() => bookingsButtonRef.current?.focus({preventScroll: true}));
+          window.requestAnimationFrame(() =>
+            bookingsButtonRef.current?.focus({preventScroll: true}),
+          );
         }}
       />
     );
@@ -382,13 +407,16 @@ function SignedInView({
         >
           <Trash2 className="h-[22px] w-[22px]" strokeWidth={2} />
         </span>
-        <h2 id={TITLE_ID} className="mt-4 text-[22px] font-semibold tracking-[-0.02em] text-ink-primary">
+        <h2
+          id={TITLE_ID}
+          className="mt-4 text-[22px] font-semibold tracking-[-0.02em] text-ink-primary"
+        >
           Delete your account?
         </h2>
         <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
-          This permanently deletes your account and your test-drive bookings
-          for <span className="font-semibold text-ink-primary">{user.email}</span>.
-          This can't be undone.
+          This permanently deletes your account and your test-drive bookings for{' '}
+          <span className="font-semibold text-ink-primary">{user.email}</span>. This can't be
+          undone.
         </p>
 
         <ErrorText message={error} />
@@ -427,7 +455,11 @@ function SignedInView({
           role="status"
           className="mb-4 flex items-center gap-2 rounded-2xl bg-brand/[0.08] px-3.5 py-3 text-[13.5px] font-medium text-brand"
         >
-          <CircleCheck className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} aria-hidden="true" />
+          <CircleCheck
+            className="h-[18px] w-[18px] shrink-0"
+            strokeWidth={2.2}
+            aria-hidden="true"
+          />
           Your account is ready. Welcome to Tricity Auto!
         </p>
       ) : null}
@@ -439,7 +471,10 @@ function SignedInView({
           {initialsFor(user.name, user.email) || '?'}
         </span>
         <div className="min-w-0">
-          <h2 id={TITLE_ID} className="truncate text-[20px] font-semibold tracking-[-0.02em] text-ink-primary">
+          <h2
+            id={TITLE_ID}
+            className="truncate text-[20px] font-semibold tracking-[-0.02em] text-ink-primary"
+          >
             {user.name || 'Your profile'}
           </h2>
           <p className="truncate text-[13.5px] text-ink-secondary">
@@ -488,7 +523,11 @@ function SignedInView({
               disabled={isBusy}
               className="animate-fade-in flex h-[52px] shrink-0 items-center justify-center rounded-2xl bg-ink-primary px-4 text-[14px] font-semibold text-white transition-all duration-150 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/30"
             >
-              {pending === 'save' ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : 'Save'}
+              {pending === 'save' ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" />
+              ) : (
+                'Save'
+              )}
             </button>
           ) : null}
         </div>
@@ -503,7 +542,11 @@ function SignedInView({
       <div className="mt-4">
         <p className="text-[13px] font-semibold text-ink-primary">Email</p>
         <p className="mt-1.5 flex h-[52px] items-center gap-2 rounded-2xl bg-surface-pill px-4 text-[15px] text-ink-primary">
-          <Mail className="h-4 w-4 shrink-0 text-ink-secondary" strokeWidth={2} aria-hidden="true" />
+          <Mail
+            className="h-4 w-4 shrink-0 text-ink-secondary"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
           <span className="truncate">{user.email}</span>
         </p>
       </div>
@@ -518,9 +561,17 @@ function SignedInView({
         disabled={isBusy}
         className="mt-6 flex h-[56px] w-full items-center gap-3 rounded-2xl border border-border-subtle bg-white px-4 text-left transition-all duration-150 hover:border-[#b0b0b0] hover:bg-[#fafafa] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
       >
-        <CalendarDays className="h-[18px] w-[18px] shrink-0 text-ink-secondary" strokeWidth={2} aria-hidden="true" />
+        <CalendarDays
+          className="h-[18px] w-[18px] shrink-0 text-ink-secondary"
+          strokeWidth={2}
+          aria-hidden="true"
+        />
         <span className="flex-1 text-[15px] font-semibold text-ink-primary">My bookings</span>
-        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink-secondary" strokeWidth={2} aria-hidden="true" />
+        <ChevronRight
+          className="h-[18px] w-[18px] shrink-0 text-ink-secondary"
+          strokeWidth={2}
+          aria-hidden="true"
+        />
       </button>
 
       <button

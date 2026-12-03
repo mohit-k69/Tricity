@@ -46,6 +46,7 @@ inventory and dealer policies.
 ## What is done (frontend, all on sample data)
 
 ### App shell and navigation
+
 - **Two tabs only: Explore and Rizz AI.** The Wishlist tab and heart buttons
   were removed on purpose to keep the demo focused for hiring managers.
 - Screens sit side by side on one sliding track (`SlideStack`): smooth
@@ -59,6 +60,7 @@ inventory and dealer policies.
   font Plus Jakarta Sans.
 
 ### Explore tab
+
 - Top bar: notifications (left), "Tricity Auto" wordmark, profile (right;
   shows initials when signed in).
 - City pills: All / Chandigarh / Panchkula / Mohali.
@@ -79,6 +81,7 @@ inventory and dealer policies.
   (`utils/notificationText.ts`, `types/notification.ts`).
 
 ### Profile (bottom sheet with a domed top, kept inside the app frame)
+
 - **Guests**: "Continue with Google", or email, then password.
   **One step does both sign-in and sign-up**: a known email signs in (the
   password must match), a new email creates the account. New email accounts
@@ -112,6 +115,7 @@ inventory and dealer policies.
   refuses to start with a secret/service_role key.
 
 ### Rizz AI tab
+
 - ChatGPT/Claude-style chat: empty top, "How can I help you today?",
   4 suggestion chips, user bubbles on the right, assistant replies with a
   typing indicator, and car result rows.
@@ -125,6 +129,7 @@ inventory and dealer policies.
 - Chat state lives in `hooks/useRizzChat.ts` and survives tab switches.
 
 ### First-visit guide
+
 - First visit only, about 1.5s after load, on the Explore home with nothing
   open: a light blur over the app except the Rizz AI tab (pulsing ring), a
   hand moving down to it, and a card ("Try Rizz AI" / "Not now").
@@ -133,6 +138,7 @@ inventory and dealer policies.
   Rizz AI first. Logic is in `utils/firstVisitGuide.ts`.
 
 ### Data model (sample)
+
 - `src/data/sampleVehicles.ts`: 15 cars, 5 per city.
 - `VehicleListing` (`src/types/vehicle.ts`) fields: `id`, `name`, `city`,
   `area`, `fuel`, `transmission`, `priceAmount` ("₹12.45 L"), plus optional
@@ -142,13 +148,13 @@ inventory and dealer policies.
 
 ## Where the backend plugs in
 
-| Concern | Replace / implement | UI already done |
-|---|---|---|
-| Inventory | `src/data/sampleVehicles.ts` → fetch from backend; map to `VehicleListing` | Cards, lists, sort, city filter |
-| Car photos | Add an image URL field to `VehicleListing`; render it in `VehicleCard` (placeholder div today) | Card layout |
-| Auth | Done (Supabase), see above | Profile sheet |
-| Rizz AI | Replace `generateRizzReply()` with a call to the RAG backend (ideally streaming) | Chat, voice, result rows |
-| Notifications | Feed `TestDriveNotification[]` from the bookings table (`NO_NOTIFICATIONS` in `App.tsx`) | Inbox UI |
+| Concern       | Replace / implement                                                                            | UI already done                 |
+| ------------- | ---------------------------------------------------------------------------------------------- | ------------------------------- |
+| Inventory     | `src/data/sampleVehicles.ts` → fetch from backend; map to `VehicleListing`                     | Cards, lists, sort, city filter |
+| Car photos    | Add an image URL field to `VehicleListing`; render it in `VehicleCard` (placeholder div today) | Card layout                     |
+| Auth          | Done (Supabase), see above                                                                     | Profile sheet                   |
+| Rizz AI       | Replace `generateRizzReply()` with a call to the RAG backend (ideally streaming)               | Chat, voice, result rows        |
+| Notifications | Feed `TestDriveNotification[]` from the bookings table (`NO_NOTIFICATIONS` in `App.tsx`)       | Inbox UI                        |
 
 ## Next steps (decided for the next session)
 
@@ -168,6 +174,7 @@ inventory and dealer policies.
    - Keep the API key server-side (never in the browser).
 
 ### Bring to the next session
+
 - The inventory file or table and its columns; where the policy documents live.
 - Where the car photos are stored (Supabase Storage, a CDN, or URLs in the data).
 - Supabase project URL; the chosen LLM and embedding model.
@@ -175,6 +182,7 @@ inventory and dealer policies.
   into chat**.
 
 ### Known decisions and caveats
+
 - Supabase does not reveal whether an email exists, so the one-step auth
   becomes "try sign-in, else sign-up". Wrong-password feedback is then less
   precise (a security vs clarity trade-off to decide).

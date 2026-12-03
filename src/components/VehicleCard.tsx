@@ -1,7 +1,13 @@
 import {CarFront} from 'lucide-react';
 import {useState, type CSSProperties} from 'react';
 import type {Car} from '../types/car';
-import {carFullName, carMetaLine, carTitle, formatPriceFull, formatPriceLakh} from '../utils/carFormat';
+import {
+  carFullName,
+  carMetaLine,
+  carTitle,
+  formatPriceFull,
+  formatPriceLakh,
+} from '../utils/carFormat';
 
 interface VehicleCardProps {
   car: Car;
@@ -44,7 +50,11 @@ export function CarImage({
         />
       ) : (
         <div role="img" aria-label={alt} className="flex h-full w-full items-center justify-center">
-          <CarFront className="h-1/3 max-h-10 w-1/3 max-w-10 text-[#cfcfcf]" strokeWidth={1.5} aria-hidden="true" />
+          <CarFront
+            className="h-1/3 max-h-10 w-1/3 max-w-10 text-[#cfcfcf]"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
         </div>
       )}
     </div>

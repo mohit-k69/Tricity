@@ -1,10 +1,7 @@
 import {Bell, CalendarCheck, CalendarClock, CalendarX} from 'lucide-react';
 import {forwardRef} from 'react';
 import {useScrolled} from '../hooks/useScrolled';
-import type {
-  TestDriveNotification,
-  TestDriveNotificationKind,
-} from '../types/notification';
+import type {TestDriveNotification, TestDriveNotificationKind} from '../types/notification';
 import {describeNotification, formatRelativeTime} from '../utils/notificationText';
 import {BackHeader} from './BackHeader';
 
@@ -51,8 +48,8 @@ export const NotificationsScreen = forwardRef<HTMLDivElement, NotificationsScree
               No notifications yet
             </h2>
             <p className="mt-1.5 max-w-[280px] text-[14px] leading-relaxed text-ink-secondary">
-              When you book a test drive, updates about it (confirmed,
-              rescheduled or cancelled) will show up here.
+              When you book a test drive, updates about it (confirmed, rescheduled or cancelled)
+              will show up here.
             </p>
           </main>
         ) : (
@@ -83,9 +80,7 @@ export const NotificationsScreen = forwardRef<HTMLDivElement, NotificationsScree
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="text-[14.5px] font-semibold text-ink-primary">
                           {title}
-                          {notification.isRead ? null : (
-                            <span className="sr-only"> (unread)</span>
-                          )}
+                          {notification.isRead ? null : <span className="sr-only"> (unread)</span>}
                         </p>
                         <time
                           dateTime={notification.createdAt}
@@ -94,9 +89,7 @@ export const NotificationsScreen = forwardRef<HTMLDivElement, NotificationsScree
                           {formatRelativeTime(notification.createdAt)}
                         </time>
                       </div>
-                      <p className="mt-0.5 text-[13.5px] leading-snug text-ink-secondary">
-                        {body}
-                      </p>
+                      <p className="mt-0.5 text-[13.5px] leading-snug text-ink-secondary">{body}</p>
                     </div>
                   </li>
                 );

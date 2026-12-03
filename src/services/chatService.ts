@@ -83,7 +83,8 @@ export function toChatCar(raw: unknown): Car | null {
   if (typeof raw === 'string') raw = {id: raw};
   if (!isObject(raw)) return null;
   const source = isObject(raw.car) ? {...raw, ...raw.car} : raw;
-  const id = firstString(source, ['id', 'car_id', 'carId']) ??
+  const id =
+    firstString(source, ['id', 'car_id', 'carId']) ??
     (typeof source.id === 'number' ? String(source.id) : undefined);
   if (!id) return null;
 
@@ -121,7 +122,15 @@ export function toCitation(raw: unknown): ChatCitation | null {
   if (typeof raw === 'string') return raw.trim() ? {title: raw.trim()} : null;
   if (!isObject(raw)) return null;
   const title = firstString(raw, [
-    'title', 'name', 'label', 'policy', 'policy_name', 'document', 'doc_title', 'source', 'section',
+    'title',
+    'name',
+    'label',
+    'policy',
+    'policy_name',
+    'document',
+    'doc_title',
+    'source',
+    'section',
   ]);
   const url = firstString(raw, ['url', 'link', 'href']);
   const snippet = firstString(raw, ['snippet', 'excerpt', 'quote', 'content', 'text']);
@@ -133,7 +142,11 @@ export function toCitation(raw: unknown): ChatCitation | null {
 }
 
 /** Reads the reply text, citations and recommended cars from the response body. */
-export function parseChatResponse(body: unknown): {text: string; citations: ChatCitation[]; cars: Car[]} {
+export function parseChatResponse(body: unknown): {
+  text: string;
+  citations: ChatCitation[];
+  cars: Car[];
+} {
   if (typeof body === 'string') return {text: body.trim(), citations: [], cars: []};
   if (!isObject(body)) return {text: '', citations: [], cars: []};
   const source = isObject(body.data) ? {...body, ...body.data} : body;
@@ -141,12 +154,22 @@ export function parseChatResponse(body: unknown): {text: string; citations: Chat
   const message = source.message;
   const text =
     firstString(source, ['reply', 'answer', 'response', 'text', 'content', 'output']) ??
-    (typeof message === 'string' ? message.trim() : isObject(message) ? firstString(message, ['content', 'text']) : undefined) ??
+    (typeof message === 'string'
+      ? message.trim()
+      : isObject(message)
+        ? firstString(message, ['content', 'text'])
+        : undefined) ??
     '';
 
   const citations: ChatCitation[] = [];
   const seen = new Set<string>();
-  for (const raw of firstArray(source, ['citations', 'sources', 'policy_citations', 'policies', 'references'])) {
+  for (const raw of firstArray(source, [
+    'citations',
+    'sources',
+    'policy_citations',
+    'policies',
+    'references',
+  ])) {
     const citation = toCitation(raw);
     const key = citation ? `${citation.title}|${citation.url ?? ''}`.toLowerCase() : '';
     if (citation && !seen.has(key)) {
@@ -157,7 +180,13 @@ export function parseChatResponse(body: unknown): {text: string; citations: Chat
 
   const carIds = new Set<string>();
   const cars: Car[] = [];
-  for (const raw of firstArray(source, ['cars', 'recommended_cars', 'recommendedCars', 'recommendations', 'vehicles'])) {
+  for (const raw of firstArray(source, [
+    'cars',
+    'recommended_cars',
+    'recommendedCars',
+    'recommendations',
+    'vehicles',
+  ])) {
     const car = toChatCar(raw);
     if (car && !carIds.has(car.id)) {
       carIds.add(car.id);
@@ -191,7 +220,10 @@ export interface ChatServiceOptions {
 }
 
 /** Headers for the Edge Function: the user's token when signed in, else the publishable key. */
-export function chatHeaders(publishableKey: string, accessToken: string | null): Record<string, string> {
+export function chatHeaders(
+  publishableKey: string,
+  accessToken: string | null,
+): Record<string, string> {
   return {
     'Content-Type': 'application/json',
     apikey: publishableKey,
@@ -250,7 +282,8 @@ export function createChatService({
       }
 
       if (!response.ok) {
-        if (response.status === 429) throw new ChatError('rate-limit', CHAT_ERROR_MESSAGES['rate-limit']);
+        if (response.status === 429)
+          throw new ChatError('rate-limit', CHAT_ERROR_MESSAGES['rate-limit']);
         if (response.status === 401 || response.status === 403) {
           throw new ChatError('unauthorized', CHAT_ERROR_MESSAGES.unauthorized);
         }
@@ -271,7 +304,8 @@ export function createChatService({
 
       const parsed = parseChatResponse(body);
       const cars = await withLiveCars(parsed.cars, lookupCars);
-      if (!parsed.text && cars.length === 0) throw new ChatError('empty', CHAT_ERROR_MESSAGES.empty);
+      if (!parsed.text && cars.length === 0)
+        throw new ChatError('empty', CHAT_ERROR_MESSAGES.empty);
       return {
         text: parsed.text || 'Here are some cars that match what you asked for.',
         citations: parsed.citations,

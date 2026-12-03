@@ -30,12 +30,23 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
         const reply = await sendReply(question, history);
         setMessages((current) => [
           ...current,
-          {id: nextMessageId(), role: 'assistant', text: reply.text, cars: reply.cars, citations: reply.citations},
+          {
+            id: nextMessageId(),
+            role: 'assistant',
+            text: reply.text,
+            cars: reply.cars,
+            citations: reply.citations,
+          },
         ]);
       } catch (caught) {
         const text =
-          caught instanceof ChatError ? caught.message : "Couldn't reach Rizz AI. Please try again.";
-        setMessages((current) => [...current, {id: nextMessageId(), role: 'error', text, question}]);
+          caught instanceof ChatError
+            ? caught.message
+            : "Couldn't reach Rizz AI. Please try again.";
+        setMessages((current) => [
+          ...current,
+          {id: nextMessageId(), role: 'error', text, question},
+        ]);
       } finally {
         isReplyingRef.current = false;
         setIsReplying(false);

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {CAR_SUMMARY_COLUMNS, createCarsService, type CarsClient} from '../src/services/carsService.ts';
+import {
+  CAR_SUMMARY_COLUMNS,
+  createCarsService,
+  type CarsClient,
+} from '../src/services/carsService.ts';
 import {CAR_COLUMNS, CarsError} from '../src/types/car.ts';
 
 type Call = [method: string, ...args: unknown[]];
@@ -31,13 +35,30 @@ const FORBIDDEN = ['*', 'embedding', 'content_hash', 'owner_reviews'];
 test('the browser only ever selects the allowed columns', () => {
   const columns = CAR_COLUMNS.split(',').map((column) => column.trim());
   assert.deepEqual(columns, [
-    'id', 'make', 'model', 'variant', 'year', 'price_inr', 'fuel_type', 'transmission',
-    'body_type', 'seating_capacity', 'mileage_kmpl', 'ev_range_km', 'city', 'sector_location',
-    'stock_status', 'color', 'summary_description', 'image_url', 'created_at',
+    'id',
+    'make',
+    'model',
+    'variant',
+    'year',
+    'price_inr',
+    'fuel_type',
+    'transmission',
+    'body_type',
+    'seating_capacity',
+    'mileage_kmpl',
+    'ev_range_km',
+    'city',
+    'sector_location',
+    'stock_status',
+    'color',
+    'summary_description',
+    'image_url',
+    'created_at',
   ]);
   for (const select of [CAR_COLUMNS, CAR_SUMMARY_COLUMNS]) {
     const selected = select.split(',').map((column) => column.trim());
-    for (const forbidden of FORBIDDEN) assert.ok(!selected.includes(forbidden), `${forbidden} selected`);
+    for (const forbidden of FORBIDDEN)
+      assert.ok(!selected.includes(forbidden), `${forbidden} selected`);
     for (const column of selected) assert.ok(columns.includes(column), `${column} not allowed`);
   }
 });
@@ -58,7 +79,12 @@ test('a city page: exact count, server-side city filter, newest first, range', a
 
 test('"All" adds no city filter; sorting by price keeps created_at as tie-break', async () => {
   const {client, calls} = fakeClient({data: [], error: null, count: 0});
-  await createCarsService(client).fetchCars({city: 'All', page: 0, pageSize: 10, sort: 'price-asc'});
+  await createCarsService(client).fetchCars({
+    city: 'All',
+    page: 0,
+    pageSize: 10,
+    sort: 'price-asc',
+  });
   assert.ok(!calls.some(([method]) => method === 'eq'));
   assert.deepEqual(
     calls.filter(([method]) => method === 'order'),

@@ -57,9 +57,21 @@ export function ShowroomCityPicker({
   );
 }
 
-export function FieldLabel({htmlFor, id, children}: {htmlFor?: string; id?: string; children: ReactNode}) {
+export function FieldLabel({
+  htmlFor,
+  id,
+  children,
+}: {
+  htmlFor?: string;
+  id?: string;
+  children: ReactNode;
+}) {
   return (
-    <label htmlFor={htmlFor} id={id} className="mt-4 block text-[13px] font-semibold text-ink-primary">
+    <label
+      htmlFor={htmlFor}
+      id={id}
+      className="mt-4 block text-[13px] font-semibold text-ink-primary"
+    >
       {children}
     </label>
   );

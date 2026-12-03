@@ -28,7 +28,8 @@ export type ChatMessage =
   /** A failed reply: shown inline with a retry button, never sent as history. */
   | {id: string; role: 'error'; text: string; question: string};
 
-export type ChatErrorKind = 'network' | 'timeout' | 'rate-limit' | 'unauthorized' | 'server' | 'empty';
+export type ChatErrorKind =
+  'network' | 'timeout' | 'rate-limit' | 'unauthorized' | 'server' | 'empty';
 
 export class ChatError extends Error {
   readonly kind: ChatErrorKind;

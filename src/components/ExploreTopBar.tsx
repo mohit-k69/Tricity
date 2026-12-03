@@ -39,9 +39,7 @@ export function ExploreTopBar({
   return (
     <div className="flex items-center justify-between gap-3">
       <CircleIconButton
-        label={
-          hasUnreadNotifications ? 'Notifications, new updates' : 'Notifications'
-        }
+        label={hasUnreadNotifications ? 'Notifications, new updates' : 'Notifications'}
         onClick={onNotificationsPress}
       >
         <Bell className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden="true" />

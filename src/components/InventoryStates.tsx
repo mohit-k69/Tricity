@@ -52,7 +52,13 @@ export function InventoryError({
 }
 
 /** Shown when a city has no cars. */
-export function InventoryEmpty({placeName, compact = false}: {placeName: string; compact?: boolean}) {
+export function InventoryEmpty({
+  placeName,
+  compact = false,
+}: {
+  placeName: string;
+  compact?: boolean;
+}) {
   if (compact) {
     return (
       <p className="px-4 py-6 text-[14px] leading-relaxed text-ink-secondary">

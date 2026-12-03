@@ -103,9 +103,7 @@ export default function App() {
   }, [auth.user]);
 
   // One-time guide pointing first-time visitors to Rizz AI (the RAG demo).
-  const [isGuideEligible, setIsGuideEligible] = useState(() =>
-    isFirstVisit(browserStorage()),
-  );
+  const [isGuideEligible, setIsGuideEligible] = useState(() => isFirstVisit(browserStorage()));
   const [isGuideVisible, setIsGuideVisible] = useState(false);
 
   const finishGuide = useCallback(() => {
@@ -116,8 +114,7 @@ export default function App() {
 
   // Show it only on the Explore home with nothing else open, after a pause.
   // Signing in or opening Rizz AI first means it's no longer needed.
-  const isCalmExploreHome =
-    activeTab === 'explore' && !isExploreDetailOpen && !auth.isLoginOpen;
+  const isCalmExploreHome = activeTab === 'explore' && !isExploreDetailOpen && !auth.isLoginOpen;
   useEffect(() => {
     if (!isGuideEligible) return;
     if (auth.user || activeTab === 'rizz-ai') {

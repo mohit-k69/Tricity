@@ -1,7 +1,10 @@
 /** Placeholder while a carousel's cars load (same size as a compact card). */
 export function VehicleCardSkeleton() {
   return (
-    <div aria-hidden="true" className="w-[clamp(154px,40vw,172px)] shrink-0 select-none animate-pulse">
+    <div
+      aria-hidden="true"
+      className="w-[clamp(154px,40vw,172px)] shrink-0 select-none animate-pulse"
+    >
       <div className="aspect-square w-full rounded-[20px] bg-[#efefef]" />
       <div className="mt-2.5 flex flex-col gap-1.5 px-0.5">
         <div className="h-[13px] w-[68%] rounded-full bg-[#e9e9e9]" />

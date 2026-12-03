@@ -26,7 +26,13 @@ const SKELETON_COUNT = 3;
  * a pager. Filtering, sorting and paging all happen in Postgres.
  * Remount it (key) per city so each city starts on page 1.
  */
-export function VehicleList({city, placeName, sort, onSortChange, onBookTestDrive}: VehicleListProps) {
+export function VehicleList({
+  city,
+  placeName,
+  sort,
+  onSortChange,
+  onBookTestDrive,
+}: VehicleListProps) {
   // The page belongs to one sort order: a new order (from any list) starts on page 1.
   const [paging, setPaging] = useState({sort, page: 0});
   const page = paging.sort === sort ? paging.page : 0;
@@ -125,7 +131,11 @@ export function VehicleList({city, placeName, sort, onSortChange, onBookTestDriv
               : 'border-brand/40 bg-brand/[0.07] font-semibold text-brand'
           }`}
         >
-          <ArrowUpDown className="h-[14px] w-[14px] shrink-0" strokeWidth={2.2} aria-hidden="true" />
+          <ArrowUpDown
+            className="h-[14px] w-[14px] shrink-0"
+            strokeWidth={2.2}
+            aria-hidden="true"
+          />
           <span className="truncate">
             <span className="sr-only">Sort: </span>
             {sort === 'latest' ? 'Sort' : sortLabel}
@@ -158,7 +168,10 @@ export function VehicleList({city, placeName, sort, onSortChange, onBookTestDriv
             disabled={page === 0 || isPlaceholderData}
             onClick={() => goToPage(page - 1)}
           />
-          <p className="text-[13.5px] font-medium tabular-nums text-ink-secondary" aria-live="polite">
+          <p
+            className="text-[13.5px] font-medium tabular-nums text-ink-secondary"
+            aria-live="polite"
+          >
             Page {page + 1} of {pages}
           </p>
           <PagerButton
@@ -193,7 +206,9 @@ function PagerButton({
     >
       {isPrevious ? <ChevronLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" /> : null}
       {isPrevious ? 'Previous' : 'Next'}
-      {isPrevious ? null : <ChevronRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />}
+      {isPrevious ? null : (
+        <ChevronRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+      )}
     </button>
   );
 }

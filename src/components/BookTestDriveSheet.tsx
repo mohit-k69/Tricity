@@ -6,7 +6,14 @@ import {AuthError} from '../types/auth';
 import {BookingError, SHOWROOM_CITIES, type ShowroomCity} from '../types/booking';
 import type {Car} from '../types/car';
 import {dbDateAfter, fromDbDate, toDbDate} from '../utils/bookingRules';
-import {carFullName, carLocation, carTitle, formatPriceFull, formatPriceLakh, isValidPhone} from '../utils/carFormat';
+import {
+  carFullName,
+  carLocation,
+  carTitle,
+  formatPriceFull,
+  formatPriceLakh,
+  isValidPhone,
+} from '../utils/carFormat';
 import {BottomSheet} from './BottomSheet';
 import {
   FieldLabel,
@@ -213,7 +220,8 @@ function BookingForm({
 
       <SubmitButton isBusy={isBusy}>Confirm test drive</SubmitButton>
       <p className="mt-3 text-center text-[12px] leading-relaxed text-ink-secondary">
-        The showroom will call you to confirm a time. You can reschedule or cancel from your profile.
+        The showroom will call you to confirm a time. You can reschedule or cancel from your
+        profile.
       </p>
     </form>
   );

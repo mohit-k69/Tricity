@@ -27,9 +27,7 @@ export function SlideStack({activeIndex, panels}: SlideStackProps) {
     if (distance === 0) {
       return;
     }
-    setDurationMs(
-      BASE_DURATION_MS + (distance - 1) * EXTRA_DURATION_PER_PANEL_MS,
-    );
+    setDurationMs(BASE_DURATION_MS + (distance - 1) * EXTRA_DURATION_PER_PANEL_MS);
     setIsSliding(true);
     previousIndexRef.current = activeIndex;
   }, [activeIndex]);

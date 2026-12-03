@@ -5,8 +5,7 @@ export interface TextSpan {
 }
 
 export type ReplyBlock =
-  | {type: 'paragraph'; spans: TextSpan[]}
-  | {type: 'list'; ordered: boolean; items: TextSpan[][]};
+  {type: 'paragraph'; spans: TextSpan[]} | {type: 'list'; ordered: boolean; items: TextSpan[][]};
 
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;

@@ -104,8 +104,8 @@ export function RizzGuide({onTryRizzAi, onDismiss}: RizzGuideProps) {
           Try Rizz AI
         </h2>
         <p id="rizz-guide-text" className="mt-1 text-[14px] leading-relaxed text-ink-secondary">
-          The RAG assistant behind this app. Ask it about cars, prices or dealer
-          policies across Chandigarh, Panchkula and Mohali.
+          The RAG assistant behind this app. Ask it about cars, prices or dealer policies across
+          Chandigarh, Panchkula and Mohali.
         </p>
 
         <div className="mt-4 flex gap-2.5">

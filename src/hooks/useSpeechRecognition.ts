@@ -45,9 +45,7 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
     SpeechRecognition?: SpeechRecognitionConstructor;
     webkitSpeechRecognition?: SpeechRecognitionConstructor;
   };
-  return (
-    speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null
-  );
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
 }
 
 function describeSpeechError(code: string): string {

@@ -11,9 +11,7 @@ import {NotificationsScreen} from './NotificationsScreen';
 import {SlideStack} from './SlideStack';
 import {VehicleList} from './VehicleList';
 
-export type ExploreDetail =
-  | {kind: 'city'; city: CarCity}
-  | {kind: 'notifications'};
+export type ExploreDetail = {kind: 'city'; city: CarCity} | {kind: 'notifications'};
 
 const LOCATION_SECTIONS: readonly {city: CarCity; title: string}[] = [
   {city: 'Chandigarh', title: 'Cars in Chandigarh'},
@@ -22,8 +20,7 @@ const LOCATION_SECTIONS: readonly {city: CarCity; title: string}[] = [
 ] as const;
 
 const titleForCity = (city: CarCity) =>
-  LOCATION_SECTIONS.find((section) => section.city === city)?.title ??
-  `Cars in ${city}`;
+  LOCATION_SECTIONS.find((section) => section.city === city)?.title ?? `Cars in ${city}`;
 
 interface ExploreScreenProps {
   homeScrollRef: RefObject<HTMLDivElement | null>;

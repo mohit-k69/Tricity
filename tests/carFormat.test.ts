@@ -26,10 +26,22 @@ test('price in Indian lakh, with the full rupee amount for the hover title', () 
 
 test('efficiency: EV range in km, CNG in km/kg, everything else in kmpl', () => {
   assert.equal(formatEfficiency({fuel_type: 'EV', ev_range_km: 452, mileage_kmpl: null}), '452 km');
-  assert.equal(formatEfficiency({fuel_type: 'CNG', ev_range_km: null, mileage_kmpl: 26.5}), '26.5 km/kg');
-  assert.equal(formatEfficiency({fuel_type: 'Petrol', ev_range_km: null, mileage_kmpl: 17.4}), '17.4 kmpl');
-  assert.equal(formatEfficiency({fuel_type: 'Diesel', ev_range_km: null, mileage_kmpl: 21}), '21 kmpl');
-  assert.equal(formatEfficiency({fuel_type: 'Hybrid', ev_range_km: null, mileage_kmpl: 27.97}), '28 kmpl');
+  assert.equal(
+    formatEfficiency({fuel_type: 'CNG', ev_range_km: null, mileage_kmpl: 26.5}),
+    '26.5 km/kg',
+  );
+  assert.equal(
+    formatEfficiency({fuel_type: 'Petrol', ev_range_km: null, mileage_kmpl: 17.4}),
+    '17.4 kmpl',
+  );
+  assert.equal(
+    formatEfficiency({fuel_type: 'Diesel', ev_range_km: null, mileage_kmpl: 21}),
+    '21 kmpl',
+  );
+  assert.equal(
+    formatEfficiency({fuel_type: 'Hybrid', ev_range_km: null, mileage_kmpl: 27.97}),
+    '28 kmpl',
+  );
   // EVs use range even when a kmpl figure is present; missing figures give null.
   assert.equal(formatEfficiency({fuel_type: 'EV', ev_range_km: null, mileage_kmpl: 15}), null);
   assert.equal(formatEfficiency({fuel_type: 'Petrol', ev_range_km: 300, mileage_kmpl: null}), null);
@@ -75,14 +87,26 @@ test('phone numbers', () => {
 });
 
 test('card metadata is one short line: year · fuel · transmission', () => {
-  assert.equal(carMetaLine({year: 2023, fuel_type: 'Petrol', transmission: 'Automatic'}), '2023 · Petrol · Automatic');
+  assert.equal(
+    carMetaLine({year: 2023, fuel_type: 'Petrol', transmission: 'Automatic'}),
+    '2023 · Petrol · Automatic',
+  );
   assert.equal(carMetaLine({year: 2021, fuel_type: 'EV', transmission: ' '}), '2021 · EV');
 });
 
 test('location never repeats the city', () => {
-  assert.equal(carLocation({sector_location: 'Sector 26', city: 'Chandigarh'}), 'Sector 26, Chandigarh');
-  assert.equal(carLocation({sector_location: 'Sector 26, Chandigarh', city: 'Chandigarh'}), 'Sector 26, Chandigarh');
-  assert.equal(carLocation({sector_location: 'Phase 7, mohali', city: 'Mohali'}), 'Phase 7, mohali');
+  assert.equal(
+    carLocation({sector_location: 'Sector 26', city: 'Chandigarh'}),
+    'Sector 26, Chandigarh',
+  );
+  assert.equal(
+    carLocation({sector_location: 'Sector 26, Chandigarh', city: 'Chandigarh'}),
+    'Sector 26, Chandigarh',
+  );
+  assert.equal(
+    carLocation({sector_location: 'Phase 7, mohali', city: 'Mohali'}),
+    'Phase 7, mohali',
+  );
   assert.equal(carLocation({sector_location: null, city: 'Panchkula'}), 'Panchkula');
   assert.equal(carLocation({sector_location: '  ', city: 'Panchkula'}), 'Panchkula');
 });

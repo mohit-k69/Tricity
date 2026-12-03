@@ -3,6 +3,7 @@
 Mobile-first web app for buying a car in the Tricity (Chandigarh, Panchkula and Mohali), built to showcase **Rizz AI**, a RAG assistant. Two tabs: **Explore** (browse listings) and **Rizz AI** (ask about cars and dealer policies).
 
 ## Features
+
 - **Explore**: live inventory from Supabase `public.cars`. Notifications (left) and profile (right) buttons, location filter pills. "All" shows one carousel per city (its 10 newest cars); picking a city shows its full inventory as a sortable, paginated list (12 per page). Tapping a city's heading or arrow opens the same list as its own page; the back arrow (or the phone's back gesture) returns. Loading skeletons, an error state with "Try again", and an empty state.
 - **Cards** show only the essentials: photo (`image_url`, lazy-loaded, grey placeholder when missing or broken; "Reserved" / "Sold" badge), make & model with the price as `₹14.52 Lakh` (full `₹14,52,000` on hover), one line of `Year · Fuel · Transmission`, and a **Book Test Drive** button (muted and disabled for reserved / sold cars). Carousel and list cards use the same content.
 - **Motion**: whenever the city, sort or page changes, the cards fade in top to bottom (400ms, 45ms stagger capped at 300ms; off with "reduce motion").
@@ -20,6 +21,7 @@ Auth is Supabase Auth (email + password) via `src/services/authService.ts` and `
 Inventory is read with React Query (`src/hooks/useCars.ts` → `src/api/cars.ts` → `src/services/carsService.ts`): 30s stale time and refetch on tab focus, so cars added, repriced or marked reserved / sold in Supabase show up on reload or when the tab regains focus. The browser selects only the columns in `CAR_COLUMNS` (`src/types/car.ts`), never `*`, `embedding`, `content_hash` or `owner_reviews`. Bookings go through `src/api/bookings.ts`. The chat client is `src/services/chatService.ts` (wired up in `src/api/chat.ts`, state in `src/hooks/useRizzChat.ts`). It accepts the reply as `reply` / `answer` / `message` / `text`, citations as `citations` / `sources`, and cars as `cars` / `recommended_cars` / `recommendations` (full rows, partial rows or ids).
 
 ## Develop
+
 Requires Node 22.18+.
 
 ```bash

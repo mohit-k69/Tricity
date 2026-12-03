@@ -38,7 +38,10 @@ test('new bookings are cleaned and checked', () => {
     customer_phone: '98765 43210',
     showroom_city: 'Mohali',
   });
-  assert.throws(() => validateNewBooking({...valid, showroom_city: 'Delhi' as any}), /showroom city/);
+  assert.throws(
+    () => validateNewBooking({...valid, showroom_city: 'Delhi' as any}),
+    /showroom city/,
+  );
   assert.throws(() => validateNewBooking({...valid, preferred_date: '2026-13-01'}), /valid date/);
   assert.throws(() => validateNewBooking({...valid, customer_name: '  '}), /name/);
   assert.throws(() => validateNewBooking({...valid, customer_phone: ''}), /phone/);
@@ -48,10 +51,13 @@ test('new bookings are cleaned and checked', () => {
 test('updates keep only editable fields and reject bad values', () => {
   const sneaky = {status: 'cancelled', user_id: 'someone-else'} as any;
   assert.deepEqual(validateBookingUpdates(sneaky), {status: 'cancelled'});
-  assert.deepEqual(validateBookingUpdates({preferred_date: '2026-12-21', showroom_city: 'Panchkula'}), {
-    preferred_date: '2026-12-21',
-    showroom_city: 'Panchkula',
-  });
+  assert.deepEqual(
+    validateBookingUpdates({preferred_date: '2026-12-21', showroom_city: 'Panchkula'}),
+    {
+      preferred_date: '2026-12-21',
+      showroom_city: 'Panchkula',
+    },
+  );
   assert.throws(() => validateBookingUpdates({status: 'done' as any}), /status/);
   assert.throws(() => validateBookingUpdates({}), /Nothing/);
 });

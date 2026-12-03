@@ -91,20 +91,12 @@ export function RizzAiScreen({
         )}
       </main>
 
-      <Composer
-        isReplying={isReplying}
-        onSend={onSendMessage}
-        onShowMessage={onShowMessage}
-      />
+      <Composer isReplying={isReplying} onSend={onSendMessage} onShowMessage={onShowMessage} />
     </div>
   );
 }
 
-function EmptyState({
-  onPickSuggestion,
-}: {
-  onPickSuggestion: (text: string) => void;
-}) {
+function EmptyState({onPickSuggestion}: {onPickSuggestion: (text: string) => void}) {
   return (
     <div className="animate-fade-up flex flex-col items-center text-center">
       <div
@@ -250,15 +242,25 @@ function AssistantMessage({
 function Citations({citations}: {citations: readonly ChatCitation[]}) {
   return (
     <div className="mt-3">
-      <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-ink-secondary">Sources</p>
+      <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-ink-secondary">
+        Sources
+      </p>
       <ul aria-label="Sources" className="mt-1.5 flex flex-wrap gap-1.5">
         {citations.map((citation) => {
           const body = (
             <>
-              <FileText className="h-[12px] w-[12px] shrink-0 text-brand" strokeWidth={2.2} aria-hidden="true" />
+              <FileText
+                className="h-[12px] w-[12px] shrink-0 text-brand"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
               <span className="truncate">{citation.title}</span>
               {citation.url ? (
-                <ExternalLink className="h-[11px] w-[11px] shrink-0 text-ink-secondary" strokeWidth={2.2} aria-hidden="true" />
+                <ExternalLink
+                  className="h-[11px] w-[11px] shrink-0 text-ink-secondary"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
               ) : null}
             </>
           );

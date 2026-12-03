@@ -58,8 +58,7 @@ export function BottomSheet({
       return;
     }
     const target =
-      initialFocusRef?.current ??
-      panelRef.current?.querySelector<HTMLElement>(FOCUSABLE);
+      initialFocusRef?.current ?? panelRef.current?.querySelector<HTMLElement>(FOCUSABLE);
     target?.focus({preventScroll: true});
 
     window.history.pushState({[SHEET_HISTORY_KEY]: true}, '');
@@ -77,9 +76,7 @@ export function BottomSheet({
       }
       // Keep Tab inside the sheet while it is open.
       if (event.key === 'Tab' && panelRef.current) {
-        const focusables = [
-          ...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-        ];
+        const focusables = [...panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
         if (focusables.length === 0) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];

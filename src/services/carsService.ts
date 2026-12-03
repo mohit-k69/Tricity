@@ -6,7 +6,10 @@ import {orderingFor, pageRange} from '../utils/carFormat.ts';
 export type CarsClient = Pick<SupabaseClient, 'from'>;
 
 /** Just enough of each car to label a booking. */
-export type CarSummary = Pick<Car, 'id' | 'make' | 'model' | 'variant' | 'year' | 'city' | 'image_url'>;
+export type CarSummary = Pick<
+  Car,
+  'id' | 'make' | 'model' | 'variant' | 'year' | 'city' | 'image_url'
+>;
 
 /** Columns for booking labels: a subset of CAR_COLUMNS. */
 export const CAR_SUMMARY_COLUMNS = 'id, make, model, variant, year, city, image_url';

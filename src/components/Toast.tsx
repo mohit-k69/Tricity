@@ -18,10 +18,7 @@ export function useToast() {
   const showToast = useCallback((text: string, tone?: 'success') => {
     window.clearTimeout(timeoutRef.current);
     setMessage({text, id: Date.now(), tone});
-    timeoutRef.current = window.setTimeout(
-      () => setMessage(null),
-      TOAST_DURATION_MS,
-    );
+    timeoutRef.current = window.setTimeout(() => setMessage(null), TOAST_DURATION_MS);
   }, []);
 
   useEffect(() => () => window.clearTimeout(timeoutRef.current), []);

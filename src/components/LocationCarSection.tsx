@@ -64,7 +64,9 @@ export function LocationCarSection({
       <button
         type="button"
         onClick={onSeeAll}
-        aria-label={data ? `See all ${total} ${title.toLowerCase()}` : `See all ${title.toLowerCase()}`}
+        aria-label={
+          data ? `See all ${total} ${title.toLowerCase()}` : `See all ${title.toLowerCase()}`
+        }
         className="group mb-1 flex min-h-[48px] w-full items-center justify-between px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-primary/25"
       >
         <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.015em] text-ink-primary">

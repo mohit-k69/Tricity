@@ -123,7 +123,10 @@ export function createAuthService(client: AuthClient): AuthService {
       if (error) {
         if (error.code === 'PGRST202') {
           // The SQL migration hasn't been run on this Supabase project yet.
-          throw new AuthError('unavailable', "Account deletion isn't set up yet. Please try again later.");
+          throw new AuthError(
+            'unavailable',
+            "Account deletion isn't set up yet. Please try again later.",
+          );
         }
         if (error.code === '28000' || error.code === 'PGRST301') {
           throw new AuthError('not-signed-in', 'Please sign in again.');

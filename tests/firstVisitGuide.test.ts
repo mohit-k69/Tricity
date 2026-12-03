@@ -26,7 +26,14 @@ test('existing users never see it', () => {
 
 test('blocked storage is treated as a first visit and never throws', () => {
   assert.equal(isFirstVisit(null), true);
-  const throwing = {getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }};
+  const throwing = {
+    getItem: () => {
+      throw new Error('blocked');
+    },
+    setItem: () => {
+      throw new Error('blocked');
+    },
+  };
   assert.equal(isFirstVisit(throwing), true);
   assert.doesNotThrow(() => markGuideSeen(throwing));
 });
