@@ -13,11 +13,13 @@ import {
 } from '../utils/authValidation';
 import {BottomSheet} from './BottomSheet';
 
+type ShowMessage = (text: string, tone?: 'success') => void;
+
 interface ProfileSheetProps {
   isOpen: boolean;
   onClose: () => void;
   auth: AuthState;
-  onShowMessage: (text: string) => void;
+  onShowMessage: ShowMessage;
 }
 
 const TITLE_ID = 'profile-sheet-title';
@@ -305,7 +307,7 @@ function SignedInView({
   auth: AuthState;
   invitesName: boolean;
   onClose: () => void;
-  onShowMessage: (text: string) => void;
+  onShowMessage: ShowMessage;
 }) {
   const user = auth.user!;
   const [name, setName] = useState(user.name);
@@ -341,8 +343,14 @@ function SignedInView({
     try {
       const updated = await auth.updateName(name);
       setName(updated.name);
-      setShowSaved(true);
       nameRef.current?.blur();
+      if (invitesName) {
+        // New account finished setting up: the sheet slides away, then "All set".
+        onClose();
+        onShowMessage('All set', 'success');
+        return;
+      }
+      setShowSaved(true);
     } catch (caught) {
       setError(messageFor(caught));
     } finally {
