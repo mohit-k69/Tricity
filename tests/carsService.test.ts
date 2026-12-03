@@ -20,6 +20,8 @@ function fakeClient(result: Result) {
       return builder;
     };
   }
+  // The real query builder is awaited, so the fake must be "thenable" too.
+  // oxlint-disable-next-line unicorn/no-thenable
   builder.then = (resolve: (value: Result) => unknown) => resolve(result);
   const client = {
     from(table: string) {

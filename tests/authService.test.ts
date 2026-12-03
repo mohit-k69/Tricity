@@ -8,13 +8,6 @@ import {
   validatePassword,
 } from '../src/utils/authValidation.ts';
 
-type Reply = {data: any; error: any};
-const ok = (user: any, withSession = true): Reply => ({
-  data: {user, session: withSession ? {user} : null},
-  error: null,
-});
-const fail = (error: any): Reply => ({data: {user: null, session: null}, error});
-
 const USER = {
   id: 'u1',
   email: 'asha@example.com',
@@ -22,25 +15,39 @@ const USER = {
   app_metadata: {provider: 'email'},
   identities: [{}],
 };
+type FakeUser = typeof USER;
+type FakeError = {code?: string; message?: string; status?: number} | null;
+type Reply = {data: {user: FakeUser | null; session?: {user: FakeUser} | null}; error: FakeError};
+const ok = (user: FakeUser, withSession = true): Reply => ({
+  data: {user, session: withSession ? {user} : null},
+  error: null,
+});
+const fail = (error: FakeError): Reply => ({data: {user: null, session: null}, error});
 const INVALID = {code: 'invalid_credentials', message: 'Invalid login credentials', status: 400};
 
 function fakeClient(replies: {
   signIn: Reply;
   signUp?: Reply;
   updateUser?: Reply;
-  signOut?: any;
-  rpc?: any;
+  signOut?: {error: FakeError};
+  rpc?: {error: FakeError};
 }) {
   const calls: string[] = [];
   const client = {
     auth: {
-      signInWithPassword: async (c: any) => (calls.push(`signIn:${c.email}`), replies.signIn),
-      signUp: async (c: any) => (calls.push(`signUp:${c.email}`), replies.signUp ?? fail(null)),
-      updateUser: async (c: any) => (
+      signInWithPassword: async (c: {email: string}) => (
+        calls.push(`signIn:${c.email}`),
+        replies.signIn
+      ),
+      signUp: async (c: {email: string}) => (
+        calls.push(`signUp:${c.email}`),
+        replies.signUp ?? fail(null)
+      ),
+      updateUser: async (c: {data: {name: string}}) => (
         calls.push(`update:${c.data.name}`),
         replies.updateUser ?? fail(null)
       ),
-      signOut: async (o?: any) => (
+      signOut: async (o?: {scope?: string}) => (
         calls.push(`signOut:${o?.scope ?? 'default'}`),
         replies.signOut ?? {error: null}
       ),
