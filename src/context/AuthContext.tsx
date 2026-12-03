@@ -21,6 +21,8 @@ export interface AuthState {
   continueWithGoogle: () => Promise<AuthResult>;
   updateName: (name: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
+  /** Permanently deletes the account (and its bookings) from the backend. */
+  deleteAccount: () => Promise<void>;
   isLoginOpen: boolean;
   openLogin: () => void;
   closeLogin: () => void;
@@ -89,6 +91,11 @@ export function AuthProvider({children}: {children: ReactNode}) {
     setUser(null);
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    await service.deleteAccount();
+    setUser(null);
+  }, []);
+
   const openLogin = useCallback(() => setIsLoginOpen(true), []);
   const closeLogin = useCallback(() => setIsLoginOpen(false), []);
 
@@ -106,6 +113,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       continueWithGoogle,
       updateName,
       signOut,
+      deleteAccount,
       isLoginOpen,
       openLogin,
       closeLogin,
@@ -118,6 +126,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       continueWithGoogle,
       updateName,
       signOut,
+      deleteAccount,
       isLoginOpen,
       openLogin,
       closeLogin,

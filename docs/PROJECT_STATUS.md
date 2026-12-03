@@ -13,7 +13,7 @@ inventory and dealer policies.
 - Deployed on Vercel. Originally generated in Google AI Studio.
 - Stack: React 19, TypeScript, Vite 8, Tailwind CSS v4, lucide-react. No backend yet.
 - Commands: `npm install`, `npm run dev` (port 3000), `npm run lint` (tsc),
-  `npm test` (Node's built-in test runner, 34 tests), `npm run build`. Node 22.18+.
+  `npm test` (Node's built-in test runner, 36 tests), `npm run build`. Node 22.18+.
 
 ## What is done (frontend, all on sample data)
 
@@ -66,6 +66,15 @@ inventory and dealer policies.
   sign-up; "already registered" shows "Incorrect password for this account".
   Password minimum is 6. **"Continue with Google" is still in the UI but
   shows "not available yet"** until Google is enabled in Supabase.
+- **Delete account** (Profile, signed in): "Delete account" opens an inline
+  confirmation; confirming calls the Postgres function
+  `public.delete_my_account()`, which deletes the user's bookings and their
+  `auth.users` row (permanent), then the device is signed out. The function
+  is in `supabase/migrations/20261203000000_delete_my_account.sql` and **must
+  be run once in the Supabase SQL Editor** (it is not applied automatically);
+  until then the app says "Account deletion isn't set up yet".
+- After a **new** sign-up saves their name, the sheet closes and a toast with
+  a green tick says "All set".
 - **Bookings API** (`src/api/bookings.ts`, table `public.bookings`):
   `fetchMyBookings`, `createBooking`, `updateBooking`, `deleteBooking`.
   All require a session; RLS does the real enforcement. **No booking screen

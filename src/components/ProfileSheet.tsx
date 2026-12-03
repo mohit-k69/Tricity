@@ -1,4 +1,4 @@
-import {ArrowLeft, Check, CircleCheck, Eye, EyeOff, Loader2, LogOut, Mail} from 'lucide-react';
+import {ArrowLeft, Check, CircleCheck, Eye, EyeOff, Loader2, LogOut, Mail, Trash2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import type {AuthState} from '../context/AuthContext';
 import {AuthError, type AuthResult} from '../types/auth';
@@ -312,9 +312,11 @@ function SignedInView({
   const user = auth.user!;
   const [name, setName] = useState(user.name);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<'save' | 'sign-out' | null>(null);
+  const [pending, setPending] = useState<'save' | 'sign-out' | 'delete' | null>(null);
   const [showSaved, setShowSaved] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const cancelDeleteRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!showSaved) return;
@@ -358,6 +360,24 @@ function SignedInView({
     }
   };
 
+  // The safe choice gets focus when the confirmation appears.
+  useEffect(() => {
+    if (isConfirmingDelete) cancelDeleteRef.current?.focus({preventScroll: true});
+  }, [isConfirmingDelete]);
+
+  const handleDeleteAccount = async () => {
+    setError(null);
+    setPending('delete');
+    try {
+      await auth.deleteAccount();
+      onClose();
+      onShowMessage('Account deleted', 'success');
+    } catch (caught) {
+      setError(messageFor(caught));
+      setPending(null);
+    }
+  };
+
   const handleSignOut = async () => {
     setPending('sign-out');
     try {
@@ -369,6 +389,53 @@ function SignedInView({
       setPending(null);
     }
   };
+
+  if (isConfirmingDelete) {
+    return (
+      <div className="animate-fade-up pt-4">
+        <span
+          aria-hidden="true"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-[#c13515]/10 text-[#c13515]"
+        >
+          <Trash2 className="h-[22px] w-[22px]" strokeWidth={2} />
+        </span>
+        <h2 id={TITLE_ID} className="mt-4 text-[22px] font-semibold tracking-[-0.02em] text-ink-primary">
+          Delete your account?
+        </h2>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
+          This permanently deletes your account and your test-drive bookings
+          for <span className="font-semibold text-ink-primary">{user.email}</span>.
+          This can't be undone.
+        </p>
+
+        <ErrorText message={error} />
+
+        <button
+          type="button"
+          onClick={handleDeleteAccount}
+          disabled={isBusy}
+          className="mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#c13515] text-[15px] font-semibold text-white transition-all duration-150 hover:bg-[#c13515]/90 active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c13515]/40 focus-visible:ring-offset-2"
+        >
+          {pending === 'delete' ? (
+            <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+          ) : null}
+          Yes, delete my account
+        </button>
+        <button
+          ref={cancelDeleteRef}
+          type="button"
+          onClick={() => {
+            setIsConfirmingDelete(false);
+            setError(null);
+          }}
+          disabled={isBusy}
+          className="mt-3 flex h-[52px] w-full items-center justify-center rounded-2xl border border-border-subtle bg-white text-[15px] font-semibold text-ink-primary transition-all duration-150 hover:border-[#b0b0b0] hover:bg-[#fafafa] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="animate-fade-up pt-4">
@@ -470,6 +537,18 @@ function SignedInView({
           <LogOut className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
         )}
         Sign out
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          setIsConfirmingDelete(true);
+        }}
+        disabled={isBusy}
+        className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold text-ink-secondary transition-colors hover:text-[#c13515] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c13515]/30"
+      >
+        <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        Delete account
       </button>
     </div>
   );

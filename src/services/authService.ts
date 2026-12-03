@@ -8,7 +8,10 @@ import {
 } from '../utils/authValidation.ts';
 
 /** The slice of the Supabase client the app's auth needs (also what tests fake). */
-export type AuthClient = {auth: Pick<SupabaseClient['auth'], 'signInWithPassword' | 'signUp' | 'updateUser' | 'signOut'>};
+export type AuthClient = {
+  auth: Pick<SupabaseClient['auth'], 'signInWithPassword' | 'signUp' | 'updateUser' | 'signOut'>;
+  rpc: SupabaseClient['rpc'];
+};
 
 export interface AuthService {
   /**
@@ -18,6 +21,8 @@ export interface AuthService {
   signInOrSignUp(email: string, password: string): Promise<AuthResult>;
   updateName(name: string): Promise<AuthUser>;
   signOut(): Promise<void>;
+  /** Permanently deletes the signed-in user's account and bookings on the backend, then ends the session. */
+  deleteAccount(): Promise<void>;
 }
 
 /** Supabase user -> the small shape the UI uses. */
@@ -110,6 +115,23 @@ export function createAuthService(client: AuthClient): AuthService {
     async signOut() {
       const {error} = await auth.signOut();
       if (error) throw new AuthError('unavailable', UNAVAILABLE_MESSAGE);
+    },
+
+    async deleteAccount() {
+      // Runs public.delete_my_account() (see supabase/migrations): only ever deletes the caller.
+      const {error} = await client.rpc('delete_my_account');
+      if (error) {
+        if (error.code === 'PGRST202') {
+          // The SQL migration hasn't been run on this Supabase project yet.
+          throw new AuthError('unavailable', "Account deletion isn't set up yet. Please try again later.");
+        }
+        if (error.code === '28000' || error.code === 'PGRST301') {
+          throw new AuthError('not-signed-in', 'Please sign in again.');
+        }
+        throw new AuthError('unavailable', "Couldn't delete your account. Please try again.");
+      }
+      // The user no longer exists, so just clear this device's session (errors are irrelevant now).
+      await auth.signOut({scope: 'local'});
     },
   };
 }
