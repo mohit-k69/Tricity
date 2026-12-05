@@ -20,12 +20,12 @@ export interface AuthService {
    */
   signInOrSignUp(email: string, password: string): Promise<AuthResult>;
   /**
-   * Signs in an existing account only (never creates one): used where the
-   * customer needs their own data, e.g. managing bookings from the chat.
-   * `identifier` is the account email, or a phone number when the project
-   * has phone sign-in enabled.
+   * Signs in an existing account only (never creates one) with its email
+   * and password: used where the customer needs their own data, e.g.
+   * booking or managing test drives from the chat. Phone numbers are not
+   * accepted as sign-in identifiers.
    */
-  signIn(identifier: string, password: string): Promise<AuthResult>;
+  signIn(email: string, password: string): Promise<AuthResult>;
   updateName(name: string): Promise<AuthUser>;
   signOut(): Promise<void>;
   /** Permanently deletes the signed-in user's account and bookings on the backend, then ends the session. */
@@ -46,21 +46,15 @@ export function toAuthUser(user: User): AuthUser {
 const WRONG_PASSWORD_MESSAGE = 'Incorrect password for this account. Please try again.';
 /** Same message for an unknown email and a wrong password, so accounts can't be probed. */
 const WRONG_CREDENTIALS_MESSAGE = 'Incorrect email or password. Please try again.';
-const PHONE_DISABLED_MESSAGE =
-  "Phone sign-in isn't available. Use the email address on your account.";
+/** Accounts are identified by email only. */
+export const EMAIL_ONLY_MESSAGE =
+  "Phone numbers can't be used to sign in. Use the email address on your account.";
 
-/** "98765 43210", "+91 98765-43210": a phone number rather than an email. */
-export function looksLikePhone(value: string): boolean {
+/** "98765 43210", "+91 98765-43210": typed in place of an email, and refused. */
+export function looksLikePhoneNumber(value: string): boolean {
   const trimmed = value.trim();
   const digits = trimmed.replace(/\D/g, '');
-  return /^\+?[\d\s()-]+$/.test(trimmed) && digits.length >= 10 && digits.length <= 13;
-}
-
-/** E.164 for Supabase phone auth; 10-digit numbers are taken as Indian (+91). */
-export function toE164(value: string): string {
-  const digits = value.replace(/\D/g, '');
-  if (value.trim().startsWith('+')) return `+${digits}`;
-  return digits.length === 10 ? `+91${digits}` : `+${digits}`;
+  return /^\+?[\d\s()-]+$/.test(trimmed) && digits.length >= 7;
 }
 const UNAVAILABLE_MESSAGE = "Couldn't reach Tricity Auto. Check your connection and try again.";
 
@@ -94,6 +88,7 @@ export function createAuthService(client: AuthClient): AuthService {
 
   return {
     async signInOrSignUp(rawEmail, password) {
+      if (looksLikePhoneNumber(rawEmail)) throw new AuthError('invalid-email', EMAIL_ONLY_MESSAGE);
       if (!isValidEmail(rawEmail)) {
         throw new AuthError('invalid-email', 'Enter a valid email address.');
       }
@@ -124,26 +119,19 @@ export function createAuthService(client: AuthClient): AuthService {
       return toResult(signUp.data.session, true);
     },
 
-    async signIn(rawIdentifier, password) {
-      if (password.length === 0) throw new AuthError('wrong-password', 'Enter your password.');
-      const isPhone = looksLikePhone(rawIdentifier);
-      if (!isPhone && !isValidEmail(rawIdentifier)) {
+    async signIn(rawEmail, password) {
+      if (looksLikePhoneNumber(rawEmail)) throw new AuthError('invalid-email', EMAIL_ONLY_MESSAGE);
+      if (!isValidEmail(rawEmail)) {
         throw new AuthError('invalid-email', 'Enter the email address on your account.');
       }
-      const {data, error} = await auth.signInWithPassword(
-        isPhone
-          ? {phone: toE164(rawIdentifier), password}
-          : {email: normalizeEmail(rawIdentifier), password},
-      );
+      if (password.length === 0) throw new AuthError('wrong-password', 'Enter your password.');
+      const {data, error} = await auth.signInWithPassword({
+        email: normalizeEmail(rawEmail),
+        password,
+      });
       if (error) {
         if (isInvalidCredentials(error))
           throw new AuthError('wrong-password', WRONG_CREDENTIALS_MESSAGE);
-        if (
-          error.code === 'phone_provider_disabled' ||
-          /phone.*(disabled|not enabled)/i.test(error.message ?? '')
-        ) {
-          throw new AuthError('invalid-email', PHONE_DISABLED_MESSAGE);
-        }
         throw toAuthError(error);
       }
       return toResult(data.session, false);

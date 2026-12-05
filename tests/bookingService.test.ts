@@ -7,7 +7,7 @@ import {
   type BookingClient,
 } from '../src/services/bookingService.ts';
 import {AuthError} from '../src/types/auth.ts';
-import {BookingError} from '../src/types/booking.ts';
+import {BOOKING_COLUMNS, BookingError} from '../src/types/booking.ts';
 
 type Call = [method: string, ...args: unknown[]];
 type Result = {data: unknown; error: {code?: string; message?: string; status?: number} | null};
@@ -21,7 +21,6 @@ const BOOKING = {
   status: 'confirmed',
   created_at: '2026-12-01T10:00:00Z',
   customer_name: 'Asha',
-  customer_phone: '9876543210',
   showroom_city: 'Mohali',
 };
 
@@ -77,7 +76,6 @@ test('signed out: every booking operation is refused before any request is made'
         car_id: 'CAR-CRETA',
         preferred_date: '2026-12-12',
         customer_name: 'Asha',
-        customer_phone: '9876543210',
         showroom_city: 'Mohali',
       }),
   ];
@@ -95,10 +93,42 @@ test("bookings are fetched for the session's user only (RLS checks it again)", a
   assert.deepEqual(await service.fetchMyBookings(), [BOOKING]);
   assert.deepEqual(calls, [
     ['from', 'bookings'],
-    ['select', '*'],
+    ['select', BOOKING_COLUMNS],
     ['eq', 'user_id', USER_A],
     ['order', 'created_at', {ascending: false}],
   ]);
+});
+
+test('book: created for the session user without any phone number', async () => {
+  const {calls, service} = fakeClient(USER_A, {data: BOOKING, error: null});
+  await service.createBooking({
+    car_id: 'CAR-CRETA',
+    preferred_date: '2026-12-12',
+    customer_name: 'Asha',
+    showroom_city: 'Mohali',
+  });
+  assert.deepEqual(calls, [
+    ['from', 'bookings'],
+    [
+      'insert',
+      {
+        car_id: 'CAR-CRETA',
+        customer_name: 'Asha',
+        preferred_date: '2026-12-12',
+        showroom_city: 'Mohali',
+        user_id: USER_A,
+        status: 'confirmed',
+      },
+    ],
+    ['select', BOOKING_COLUMNS],
+    ['single'],
+  ]);
+  assert.ok(!JSON.stringify(calls).includes('phone'));
+});
+
+test('the app never reads the legacy phone column', () => {
+  assert.ok(!BOOKING_COLUMNS.includes('phone'));
+  assert.match(BOOKING_COLUMNS, /\buser_id\b/);
 });
 
 test('reschedule: only the date and showroom, only an own booking that is still confirmed', async () => {
@@ -116,7 +146,7 @@ test('reschedule: only the date and showroom, only an own booking that is still 
     ['eq', 'booking_id', 'b-1'],
     ['eq', 'user_id', USER_A],
     ['eq', 'status', 'confirmed'],
-    ['select'],
+    ['select', BOOKING_COLUMNS],
     ['maybeSingle'],
   ]);
   await assert.rejects(
@@ -137,7 +167,7 @@ test('cancel keeps the record (status cancelled) and needs a confirmed own booki
     ['eq', 'booking_id', 'b-1'],
     ['eq', 'user_id', USER_A],
     ['eq', 'status', 'confirmed'],
-    ['select'],
+    ['select', BOOKING_COLUMNS],
   ]);
 });
 

@@ -8,7 +8,6 @@ import {
   formatEfficiency,
   formatPriceFull,
   formatPriceLakh,
-  isValidPhone,
   orderingFor,
   pageCount,
   pageRange,
@@ -75,15 +74,6 @@ test('every sort ends with created_at desc then id, so pages are stable', () => 
   assert.deepEqual(orderingFor('price-asc')[0], {column: 'price_inr', ascending: true});
   assert.deepEqual(orderingFor('price-desc')[0], {column: 'price_inr', ascending: false});
   assert.deepEqual(orderingFor('year-desc')[0], {column: 'year', ascending: false});
-});
-
-test('phone numbers', () => {
-  assert.equal(isValidPhone('98765 43210'), true);
-  assert.equal(isValidPhone('+91 98765-43210'), true);
-  assert.equal(isValidPhone('9876543210'), true);
-  assert.equal(isValidPhone('12345'), false);
-  assert.equal(isValidPhone('98765abc10'), false);
-  assert.equal(isValidPhone(''), false);
 });
 
 test('card metadata is one short line: year · fuel · transmission', () => {

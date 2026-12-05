@@ -83,6 +83,7 @@ export function ChatBookingPanel({
     content = (
       <ChatSignInCard
         auth={auth}
+        email={auth.knownEmail}
         reason={SIGN_IN_REASONS[panel.intent.type]}
         onSignedIn={() => {
           setNeedsSignIn(false);

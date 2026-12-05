@@ -19,6 +19,22 @@ _Last updated: 3 Dec 2026, end of the frontend phase._
 - No guest bookings without an account exist (the column is `NOT NULL`);
   the process for any future imports is in `docs/GUEST_BOOKINGS.md`.
 
+## Update: in-chat sign-in with the known email; phone numbers removed
+
+- Rizz's in-chat sign-in card shows the account email read-only (the
+  signed-in user's, else the last account that signed in on this device,
+  remembered in `localStorage` as `tricity-account-email-v1`: email only,
+  never a password) and asks only for the password
+  (`signInWithPassword({email, password})`). With no known account the
+  customer types their email once; "Not you?" switches account.
+- Sign-in is email + password only: phone numbers are refused as
+  identifiers. The booking form, booking types, validation and services no
+  longer collect, send or read a phone number (reads use an explicit column
+  list without `customer_phone`).
+- `20261203140000_booking_rules.sql` (not yet applied) no longer requires a
+  phone: it makes the legacy `customer_phone` column optional and keeps
+  historical values untouched.
+
 ## Update: chat v5 release prep (not deployed yet)
 
 - `supabase/config.toml` pins `[functions.chat] verify_jwt = false` (guests

@@ -20,7 +20,6 @@ import {
   carTitle,
   formatPriceFull,
   formatPriceLakh,
-  isValidPhone,
 } from '../../utils/carFormat';
 import {CarImage} from '../cars/CarImage';
 import {BottomSheet} from '../layout/BottomSheet';
@@ -60,7 +59,6 @@ function BookingForm({
   const auth = useAuth();
   const {create} = useBookingMutations(auth.user?.id ?? null);
   const [name, setName] = useState(auth.user?.name ?? '');
-  const [phone, setPhone] = useState('');
   const [showroomCity, setShowroomCity] = useState<ShowroomCity>(
     isShowroomCity(car.city) ? car.city : SHOWROOM_CITIES[0],
   );
@@ -72,7 +70,6 @@ function BookingForm({
   );
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const phoneRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
 
   const {min: minDate, max: maxDate} = bookableDateRange(openedOn);
@@ -83,11 +80,6 @@ function BookingForm({
     if (!name.trim()) {
       setError('Enter your name.');
       nameRef.current?.focus();
-      return;
-    }
-    if (!isValidPhone(phone)) {
-      setError('Enter a valid phone number, like 98765 43210.');
-      phoneRef.current?.focus();
       return;
     }
     const dateValue = preferredDate ? toDbDate(preferredDate) : '';
@@ -102,7 +94,6 @@ function BookingForm({
       await create.mutateAsync({
         car_id: car.id,
         customer_name: name,
-        customer_phone: phone,
         showroom_city: showroomCity,
         preferred_date: dateValue,
       });
@@ -113,11 +104,9 @@ function BookingForm({
     }
   };
 
-  const invalid = (field: 'name' | 'phone' | 'date') =>
+  const invalid = (field: 'name' | 'date') =>
     error !== null &&
-    ((field === 'name' && !name.trim()) ||
-      (field === 'phone' && !isValidPhone(phone)) ||
-      (field === 'date' && error.startsWith('Choose a date')));
+    ((field === 'name' && !name.trim()) || (field === 'date' && error.startsWith('Choose a date')));
 
   return (
     <form onSubmit={handleSubmit} noValidate className="pt-3">
@@ -170,26 +159,6 @@ function BookingForm({
         className={`mt-1.5 ${fieldClass(invalid('name'))}`}
       />
 
-      <FieldLabel htmlFor="booking-phone" className="mt-4">
-        Phone number
-      </FieldLabel>
-      <input
-        id="booking-phone"
-        ref={phoneRef}
-        name="tel"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        placeholder="98765 43210"
-        maxLength={20}
-        value={phone}
-        onChange={(event) => setPhone(event.target.value)}
-        disabled={isBusy}
-        aria-invalid={invalid('phone') || undefined}
-        aria-describedby={ERROR_ID}
-        className={`mt-1.5 ${fieldClass(invalid('phone'))}`}
-      />
-
       <FieldLabel id="booking-city-label" className="mt-4">
         Showroom
       </FieldLabel>
@@ -224,8 +193,8 @@ function BookingForm({
         Confirm test drive
       </PrimaryButton>
       <p className="mt-3 text-center text-[12px] leading-relaxed text-ink-secondary">
-        The showroom will call you to confirm a time. You can reschedule or cancel from your
-        profile.
+        Booked to your account straight away. You can reschedule or cancel it from your profile or
+        with Rizz.
       </p>
     </form>
   );

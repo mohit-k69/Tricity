@@ -23,7 +23,7 @@ export function GuestSignIn({
   onAuthenticated: (result: AuthResult) => void;
 }) {
   const [step, setStep] = useState<'email' | 'password'>('email');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(auth.knownEmail ?? '');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);

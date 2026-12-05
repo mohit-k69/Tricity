@@ -7,7 +7,7 @@
 --   * one confirmed test drive per car per day (a car is a single unit),
 --     checked atomically by a unique index;
 --   * bookings only for cars that are 'available', within the next 60 days
---     (India time), at one of the three showrooms, with a name and phone;
+--     (India time), at one of the three showrooms, with a name;
 --   * at most 5 upcoming confirmed test drives per customer;
 --   * a customer can only reschedule or cancel a booking that is still
 --     'confirmed', can't mark it 'completed', and can't move it to another
@@ -17,7 +17,11 @@
 -- Rules apply to the anon and authenticated roles only: staff working in
 -- the dashboard (postgres) and server code (service_role) are not limited.
 --
--- Additive only. Rollback: see docs/RELEASE_CHAT.md.
+-- Additive only (customer_phone loses NOT NULL, if it had it). Rollback:
+-- see docs/RELEASE_CHAT.md.
+
+-- 0. New bookings carry no phone number.
+alter table public.bookings alter column customer_phone drop not null;
 
 -- 1. Stop if existing data would violate the one-per-car-per-day index.
 do $$
@@ -92,9 +96,8 @@ begin
     if new.status is distinct from 'confirmed' then
       raise exception 'New bookings start as confirmed.' using errcode = 'TD006';
     end if;
-    if coalesce(btrim(new.customer_name), '') = ''
-       or length(regexp_replace(coalesce(new.customer_phone, ''), '\D', '', 'g')) not between 10 and 13 then
-      raise exception 'Enter your name and a valid phone number.' using errcode = 'TD006';
+    if coalesce(btrim(new.customer_name), '') = '' then
+      raise exception 'Enter your name.' using errcode = 'TD006';
     end if;
     perform public.booking_check_slot(new.car_id, new.preferred_date, new.showroom_city);
 
@@ -110,7 +113,7 @@ begin
     return new;
   end if;
 
-  -- UPDATE
+  -- UPDATE (customer_phone stays as it was: historical rows are never rewritten)
   if new.booking_id is distinct from old.booking_id
      or new.user_id is distinct from old.user_id
      or new.car_id is distinct from old.car_id

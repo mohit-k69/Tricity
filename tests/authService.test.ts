@@ -206,21 +206,33 @@ test('signIn: an incorrect password is reported and never creates an account', a
   assert.deepEqual(calls, ['signInWithPassword']);
 });
 
-test('signIn: phone numbers go to phone sign-in (E.164); if it is off, the customer is told to use email', async () => {
-  const {sent, auth} = signInClient(ok(USER));
-  await auth.signIn('98765 43210', 'secret1');
-  await auth.signIn('+91 98765-43210', 'secret1');
-  assert.deepEqual(sent, [
-    {phone: '+919876543210', password: 'secret1'},
-    {phone: '+919876543210', password: 'secret1'},
-  ]);
+test('signIn: phone numbers are rejected as identifiers, before Supabase is called', async () => {
+  const {sent, calls, auth} = signInClient(ok(USER));
+  for (const phone of ['98765 43210', '+91 98765-43210', '9876543210']) {
+    await assert.rejects(auth.signIn(phone, 'secret1'), {
+      code: 'invalid-email',
+      message: "Phone numbers can't be used to sign in. Use the email address on your account.",
+    });
+  }
+  assert.deepEqual(sent, []);
+  assert.deepEqual(calls, []);
+});
 
-  const disabled = signInClient(
-    fail({code: 'phone_provider_disabled', message: 'Phone logins are disabled', status: 400}),
-  );
-  await assert.rejects(disabled.auth.signIn('9876543210', 'secret1'), {
-    message: "Phone sign-in isn't available. Use the email address on your account.",
-  });
+test('signInOrSignUp (Profile): phone numbers are refused, email + password still works', async () => {
+  const phone = signInClient(ok(USER));
+  await assert.rejects(phone.auth.signInOrSignUp('9876543210', 'secret1'), {code: 'invalid-email'});
+  assert.deepEqual(phone.calls, []);
+
+  const email = signInClient(ok(USER));
+  const result = await email.auth.signInOrSignUp('Asha@Example.com', 'secret1');
+  assert.equal(result.user.email, 'asha@example.com');
+  assert.deepEqual(email.sent, [{email: 'asha@example.com', password: 'secret1'}]);
+});
+
+test('signIn: only email + password ever reach Supabase (never a phone field)', async () => {
+  const {sent, auth} = signInClient(ok(USER));
+  await auth.signIn('asha@example.com', 'secret1');
+  assert.deepEqual(sent, [{email: 'asha@example.com', password: 'secret1'}]);
 });
 
 test('signIn: missing password or a malformed email is caught before calling Supabase', async () => {

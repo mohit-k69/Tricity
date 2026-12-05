@@ -114,11 +114,3 @@ export function orderingFor(
       return tail;
   }
 }
-
-/** Loose phone check: 10 to 13 digits, optional leading +, spaces or dashes. */
-export function isValidPhone(value: string): boolean {
-  const trimmed = value.trim();
-  if (!/^\+?[\d\s-]+$/.test(trimmed)) return false;
-  const digits = trimmed.replace(/\D/g, '');
-  return digits.length >= 10 && digits.length <= 13;
-}

@@ -8,7 +8,12 @@ export type ShowroomCity = CarCity;
 /** 'completed' is set by showroom staff after the drive. */
 export type BookingStatus = 'confirmed' | 'cancelled' | 'completed';
 
-/** A row of `public.bookings` (exact column names). */
+/**
+ * A row of `public.bookings` (exact column names). The legacy
+ * `customer_phone` column is kept in the database for historical rows, but
+ * the app never collects, reads or shows it: the signed-in account is the
+ * customer's identity.
+ */
 export interface Booking {
   booking_id: string;
   user_id: string;
@@ -19,15 +24,18 @@ export interface Booking {
   status: BookingStatus;
   created_at: string;
   customer_name: string;
-  customer_phone: string;
   showroom_city: ShowroomCity;
 }
 
 /** What the caller supplies; booking_id, user_id, status and created_at are set for them. */
 export type NewBooking = Pick<
   Booking,
-  'car_id' | 'preferred_date' | 'customer_name' | 'customer_phone' | 'showroom_city'
+  'car_id' | 'preferred_date' | 'customer_name' | 'showroom_city'
 >;
+
+/** The columns the app reads (PostgREST select list): never customer_phone. */
+export const BOOKING_COLUMNS =
+  'booking_id,user_id,car_id,preferred_date,status,created_at,customer_name,showroom_city';
 
 /** The only fields a booking can be changed by. */
 export type BookingUpdates = Partial<Pick<Booking, 'preferred_date' | 'showroom_city' | 'status'>>;

@@ -30,7 +30,6 @@ const booking = (
   status: 'confirmed',
   created_at: '2026-12-01T10:00:00Z',
   customer_name: 'Asha',
-  customer_phone: '9876543210',
   showroom_city: 'Mohali',
   ...extra,
 });

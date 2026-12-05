@@ -91,6 +91,7 @@ create policy "Users update own bookings" on public.bookings for update to authe
 -- ---------------------------------------------------------------------------
 -- Fixtures: customer A, customer B, and a "legacy" account holding an old
 -- booking made with A's phone number (as a historical guest booking would be).
+-- Historical rows keep their phone numbers; the app never sends one.
 -- ---------------------------------------------------------------------------
 create schema t;
 grant usage on schema t to anon, authenticated, service_role;
@@ -171,8 +172,8 @@ select t.ok('anon: cannot update any booking',
   t.affected($$update public.bookings set status = 'cancelled'$$) = 0);
 select t.ok('anon: cannot delete any booking', t.affected($$delete from public.bookings$$) = 0);
 select t.expect_error('anon: cannot create a booking',
-  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-    values (t.id('A'), 'CAR-CRETA', t.today() + 1, 'X', '9876543210', 'Mohali')$$, '42501');
+  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+    values (t.id('A'), 'CAR-CRETA', t.today() + 1, 'X', 'Mohali')$$, '42501');
 select t.expect_error('anon: cannot check availability',
   $$select public.test_drive_availability('CAR-CRETA', t.today() + 1, 'Mohali')$$, '42501');
 reset role;
@@ -202,8 +203,8 @@ select t.ok('A: cannot cancel B''s booking',
 select t.ok('A: cannot delete B''s booking',
   t.affected($$delete from public.bookings where booking_id = '10000000-0000-0000-0000-00000000000b'$$) = 0);
 select t.expect_error('A: cannot create a booking in B''s name',
-  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-    values (t.id('B'), 'CAR-CRETA', t.today() + 11, 'Asha', '9876543210', 'Mohali')$$, '42501');
+  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+    values (t.id('B'), 'CAR-CRETA', t.today() + 11, 'Asha', 'Mohali')$$, '42501');
 select t.expect_error('A: cannot move their booking to B''s account',
   $$update public.bookings set user_id = t.id('B') where booking_id = '10000000-0000-0000-0000-00000000000a'$$, 'TD004');
 select t.ok('A: availability check does not free B''s slot (B''s booking id ignored)',
@@ -244,23 +245,26 @@ select t.ok('availability: beyond 60 days', public.test_drive_availability('CAR-
 select t.ok('availability: unknown showroom', public.test_drive_availability('CAR-CRETA', t.today() + 1, 'Delhi') = 'invalid_showroom');
 
 select t.ok('book: A books a free day',
-  t.affected($$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-               values (t.id('A'), 'CAR-CRETA', t.today() + 1, 'Asha', '98765 43210', 'Mohali')$$) = 1);
+  t.affected($$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+               values (t.id('A'), 'CAR-CRETA', t.today() + 1, 'Asha', 'Mohali')$$) = 1);
 select t.expect_error('book: a day someone else holds is refused',
-  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-    values (t.id('A'), 'CAR-CITY', t.today() + 7, 'Asha', '9876543210', 'Chandigarh')$$, '23505');
+  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+    values (t.id('A'), 'CAR-CITY', t.today() + 7, 'Asha', 'Chandigarh')$$, '23505');
 select t.expect_error('book: reserved car refused',
-  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-    values (t.id('A'), 'CAR-NEXON', t.today() + 2, 'Asha', '9876543210', 'Panchkula')$$, 'TD001');
+  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+    values (t.id('A'), 'CAR-NEXON', t.today() + 2, 'Asha', 'Panchkula')$$, 'TD001');
 select t.expect_error('book: past date refused',
-  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-    values (t.id('A'), 'CAR-CRETA', t.today() - 1, 'Asha', '9876543210', 'Mohali')$$, 'TD002');
+  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+    values (t.id('A'), 'CAR-CRETA', t.today() - 1, 'Asha', 'Mohali')$$, 'TD002');
 select t.expect_error('book: cannot start as completed',
-  $$insert into public.bookings (user_id, car_id, preferred_date, status, customer_name, customer_phone, showroom_city)
-    values (t.id('A'), 'CAR-CRETA', t.today() + 2, 'completed', 'Asha', '9876543210', 'Mohali')$$, 'TD006');
-select t.expect_error('book: phone number required',
-  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-    values (t.id('A'), 'CAR-CRETA', t.today() + 2, 'Asha', '12', 'Mohali')$$, 'TD006');
+  $$insert into public.bookings (user_id, car_id, preferred_date, status, customer_name, showroom_city)
+    values (t.id('A'), 'CAR-CRETA', t.today() + 2, 'completed', 'Asha', 'Mohali')$$, 'TD006');
+select t.expect_error('book: a name is still required',
+  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+    values (t.id('A'), 'CAR-CRETA', t.today() + 2, ' ', 'Mohali')$$, 'TD006');
+select t.ok('book: created without a phone number (customer_phone left empty)',
+  (select customer_phone is null from public.bookings
+    where user_id = t.id('A') and car_id = 'CAR-CRETA' and preferred_date = t.today() + 1));
 
 -- ===========================================================================
 -- 5. A reschedules their own booking
@@ -303,12 +307,12 @@ select t.ok('cancel: the freed day is available again',
   public.test_drive_availability('CAR-CITY', t.today() + 5, 'Chandigarh') = 'available');
 
 -- Booking cap: A now has 2 upcoming confirmed (+3 allowed).
-select t.affected(format($$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-  values (t.id('A'), 'CAR-CITY', t.today() + %s, 'Asha', '9876543210', 'Chandigarh')$$, d))
+select t.affected(format($$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+  values (t.id('A'), 'CAR-CITY', t.today() + %s, 'Asha', 'Chandigarh')$$, d))
   from generate_series(20, 22) d;
 select t.expect_error('cap: a 6th upcoming test drive is refused',
-  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, customer_phone, showroom_city)
-    values (t.id('A'), 'CAR-CITY', t.today() + 30, 'Asha', '9876543210', 'Chandigarh')$$, 'TD005');
+  $$insert into public.bookings (user_id, car_id, preferred_date, customer_name, showroom_city)
+    values (t.id('A'), 'CAR-CITY', t.today() + 30, 'Asha', 'Chandigarh')$$, 'TD005');
 select t.ok('delete: My bookings can still remove an own booking',
   t.affected($$delete from public.bookings where booking_id = '20000000-0000-0000-0000-00000000000a'$$) = 1);
 reset role;
@@ -316,6 +320,11 @@ reset role;
 -- ===========================================================================
 -- Staff and server code are not limited by the app rules
 -- ===========================================================================
+select t.ok('legacy: historical phone numbers are preserved, not erased (incl. a rescheduled one)',
+  (select count(*) from public.bookings
+    where booking_id in ('10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000b',
+                         'f0000000-0000-0000-0000-0000000000ff')
+      and customer_phone is not null) = 3);
 select t.ok('staff: can mark a booking completed',
   t.affected($$update public.bookings set status = 'completed'
                where booking_id = '10000000-0000-0000-0000-00000000000b'$$) = 1);

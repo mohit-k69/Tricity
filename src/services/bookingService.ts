@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {AuthError} from '../types/auth.ts';
 import {
+  BOOKING_COLUMNS,
   BOOKING_FALLBACK_MESSAGE,
   BookingError,
   type Booking,
@@ -84,7 +85,7 @@ export function createBookingService(client: BookingClient) {
       // RLS already limits this to the user's rows; the filters make it explicit.
       .eq('user_id', userId)
       .eq('status', 'confirmed')
-      .select()
+      .select(BOOKING_COLUMNS)
       .maybeSingle();
     if (error) throw toBookingError(error);
     // Not theirs, not found, or no longer confirmed.
@@ -104,7 +105,7 @@ export function createBookingService(client: BookingClient) {
       const userId = await requireUserId();
       const {data, error} = await client
         .from('bookings')
-        .select('*')
+        .select(BOOKING_COLUMNS)
         .eq('user_id', userId)
         .order('created_at', {ascending: false});
       if (error) throw toBookingError(error);
@@ -119,7 +120,7 @@ export function createBookingService(client: BookingClient) {
       const {data, error} = await client
         .from('bookings')
         .insert({...booking, user_id: userId, status: 'confirmed'})
-        .select()
+        .select(BOOKING_COLUMNS)
         .single();
       if (error) throw toBookingError(error);
       return data as Booking;
@@ -134,7 +135,7 @@ export function createBookingService(client: BookingClient) {
         .update(changes)
         .eq('booking_id', bookingId)
         .eq('user_id', userId)
-        .select()
+        .select(BOOKING_COLUMNS)
         .maybeSingle();
       if (error) throw toBookingError(error);
       // RLS hides other people's rows, so "no row" means missing or not yours.

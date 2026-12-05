@@ -2,11 +2,11 @@
 
 What ships:
 
-| Part     | Change                                                                                                                                                                                                                                                                                                            | Reversible by                                 |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Database | `20261203120000`: new `match_cars` overload. `20261203130000`: `chat_rate_limits` + `chat_rate_limit_hit`. `20261203140000`: booking rules + `test_drive_availability`. `20261203150000`: hybrid search (`match_cars_hybrid`, `match_policy_chunks_hybrid`, a full-text index on policy sections). Additive only. | Rollback SQL below (tested)                   |
-| Function | `chat` v5: router with hybrid retrieval (full-text + vector, RRF), consultative prompt, rate limits, read-only tools, `booking_action` hints. `verify_jwt = false` pinned in `supabase/config.toml`.                                                                                                              | Redeploy the v4 backup                        |
-| App      | 16 messages of history, "cars shown" notes, in-chat sign-in and booking panel. Works with v4 and v5 (with v4 there is simply no panel).                                                                                                                                                                           | Revert the merge on `main` (Vercel redeploys) |
+| Part     | Change                                                                                                                                                                                                                                                                                                                                                                                                                              | Reversible by                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Database | `20261203120000`: new `match_cars` overload. `20261203130000`: `chat_rate_limits` + `chat_rate_limit_hit`. `20261203140000`: booking rules + `test_drive_availability`; the legacy `bookings.customer_phone` becomes optional (no phone is collected any more; existing values are kept). `20261203150000`: hybrid search (`match_cars_hybrid`, `match_policy_chunks_hybrid`, a full-text index on policy sections). Additive only. | Rollback SQL below (tested)                   |
+| Function | `chat` v5: router with hybrid retrieval (full-text + vector, RRF), consultative prompt, rate limits, read-only tools, `booking_action` hints. `verify_jwt = false` pinned in `supabase/config.toml`.                                                                                                                                                                                                                                | Redeploy the v4 backup                        |
+| App      | 16 messages of history, "cars shown" notes, in-chat sign-in and booking panel. Works with v4 and v5 (with v4 there is simply no panel).                                                                                                                                                                                                                                                                                             | Revert the merge on `main` (Vercel redeploys) |
 
 **Behaviour change:** the chat function no longer touches bookings at all.
 Booking requests in the chat ("I want to reschedule my test drive") open a
@@ -295,6 +295,9 @@ drop index if exists public.bookings_one_confirmed_per_car_day;
 drop index if exists public.bookings_user_id_idx;
 commit;
 ```
+
+`customer_phone` deliberately stays optional after a rollback: bookings made
+since the release have no phone number, so `NOT NULL` can't come back.
 
 Router and rate limits:
 

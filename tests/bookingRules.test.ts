@@ -19,7 +19,6 @@ const valid = {
   car_id: ' CAR-001 ',
   preferred_date: '2026-12-20',
   customer_name: '  Asha   Verma ',
-  customer_phone: ' 98765 43210 ',
   showroom_city: 'Mohali',
 } as const;
 
@@ -41,7 +40,6 @@ test('new bookings are cleaned and checked', () => {
     car_id: 'CAR-001',
     preferred_date: '2026-12-20',
     customer_name: 'Asha Verma',
-    customer_phone: '98765 43210',
     showroom_city: 'Mohali',
   });
   assert.throws(
@@ -50,8 +48,18 @@ test('new bookings are cleaned and checked', () => {
   );
   assert.throws(() => validateNewBooking({...valid, preferred_date: '2026-13-01'}), /valid date/);
   assert.throws(() => validateNewBooking({...valid, customer_name: '  '}), /name/);
-  assert.throws(() => validateNewBooking({...valid, customer_phone: ''}), /phone/);
   assert.throws(() => validateNewBooking({...valid, car_id: ''}), /car/);
+});
+
+test('new bookings need no phone number, and a stray one is never passed on', () => {
+  const withPhone = {...valid, customer_phone: '98765 43210'} as unknown as typeof valid;
+  const cleaned = validateNewBooking(withPhone);
+  assert.deepEqual(cleaned, {
+    car_id: 'CAR-001',
+    preferred_date: '2026-12-20',
+    customer_name: 'Asha Verma',
+    showroom_city: 'Mohali',
+  });
 });
 
 test('updates keep only editable fields and reject bad values', () => {

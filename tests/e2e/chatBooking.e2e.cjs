@@ -1,9 +1,10 @@
 /**
- * End-to-end check of Rizz's in-chat booking management, in a real browser
- * against a mocked Supabase (Auth, PostgREST with RLS-style filtering by the
- * JWT's user, the availability RPC, and the chat Edge Function). Every
- * request is captured, so the test also proves no password reaches the chat
- * function or the model.
+ * End-to-end check of Rizz's in-chat sign-in, booking and booking management,
+ * in a real browser against a mocked Supabase (Auth, PostgREST with RLS-style
+ * filtering by the JWT's user, the availability RPC, and the chat Edge
+ * Function). Every request is captured, so the test also proves no password
+ * reaches the chat function or the model, and no phone number is asked for
+ * or sent anywhere.
  *
  * Not part of `npm test` (it needs Playwright and a running dev server):
  *   VITE_SUPABASE_URL=http://mock-supabase.test \
@@ -52,6 +53,11 @@ const cars = {
     year: 2022,
     city: 'Mohali',
     image_url: null,
+    price_inr: 1150000,
+    fuel_type: 'Petrol',
+    transmission: 'Automatic',
+    body_type: 'SUV',
+    stock_status: 'available',
   },
   'CAR-CITY': {
     id: 'CAR-CITY',
@@ -61,6 +67,11 @@ const cars = {
     year: 2021,
     city: 'Chandigarh',
     image_url: null,
+    price_inr: 950000,
+    fuel_type: 'Petrol',
+    transmission: 'Manual',
+    body_type: 'Sedan',
+    stock_status: 'available',
   },
 };
 const row = (booking_id, user_id, car_id, offset, showroom_city) => ({
@@ -82,6 +93,14 @@ const bookings = [
 
 const requests = []; // {method, path, headers, body}
 const chatReplies = [
+  [
+    /book a test drive/i,
+    {
+      lead_text: 'Great choice, let us get the Creta booked.',
+      cars: [{id: 'CAR-CRETA'}],
+      booking_action: {type: 'book', car_id: 'CAR-CRETA'},
+    },
+  ],
   [
     /reschedule/i,
     {
@@ -168,6 +187,18 @@ async function handle(route) {
     let rows = bookings.filter((b) => sub && b.user_id === sub);
     for (const [column, value] of eqFilters(url))
       rows = rows.filter((b) => String(b[column]) === value);
+    if (request.method() === 'POST') {
+      // RLS: a booking is created only for the JWT's own user.
+      const input = JSON.parse(body);
+      if (!sub || input.user_id !== sub) return json(403, {code: '42501', message: 'RLS'});
+      const created = {
+        booking_id: `b-new-${bookings.length}`,
+        created_at: new Date().toISOString(),
+        ...input,
+      };
+      bookings.push(created);
+      rows = [created];
+    }
     if (request.method() === 'PATCH') {
       const changes = JSON.parse(body);
       for (const b of rows) Object.assign(b, changes);
@@ -225,20 +256,46 @@ async function main() {
   const passed = [];
   const ok = (label) => (passed.push(label), process.stdout.write(`ok - ${label}\n`));
 
-  // 2. Guest asks to reschedule: the in-chat sign-in form appears (not the composer).
+  // 12. Profile sign-in still works with email and password; then sign out.
+  await page
+    .getByRole('navigation', {name: 'Primary navigation'})
+    .getByRole('button', {name: 'Explore'})
+    .click();
+  await page.getByRole('button', {name: 'Profile, sign in'}).click();
+  await page.getByLabel('Email').fill(EMAIL);
+  await page.getByRole('button', {name: 'Continue with email'}).click();
+  await page.locator('#profile-password').fill(PASSWORD);
+  await page.getByRole('button', {name: 'Continue', exact: true}).click();
+  await page.getByText('Welcome back, Asha').waitFor();
+  await page.getByRole('button', {name: 'Profile, signed in'}).click();
+  await page.getByRole('button', {name: 'Sign out'}).click();
+  await page.getByRole('button', {name: 'Profile, sign in'}).waitFor();
+  ok('profile: email + password sign-in works; signed out again');
+  await page
+    .getByRole('navigation', {name: 'Primary navigation'})
+    .getByRole('button', {name: 'Rizz AI'})
+    .click();
+
+  // 1-3. Guest asks to reschedule: sign-in appears inside the chat, with the
+  // account email known and read-only; only the password is asked for.
   await ask('I want to reschedule my test drive.');
   await page.getByText('Sure, let me pull up your test drives.').waitFor();
   const form = page.getByRole('form', {name: 'Sign in to continue'});
   await form.waitFor();
-  assert.equal(await form.locator('input[type="password"]').count(), 1);
+  const shownEmail = form.getByLabel('Account email');
+  assert.equal(await shownEmail.inputValue(), EMAIL);
+  assert.equal(await shownEmail.getAttribute('readonly'), '');
+  const editable = form.locator('input:not([readonly])');
+  assert.equal(await editable.count(), 1);
+  assert.equal(await editable.getAttribute('type'), 'password');
+  assert.equal(await page.getByRole('dialog').count(), 0);
   assert.equal(requests.filter((r) => r.path.startsWith('/rest/v1/bookings')).length, 0);
-  ok('guest: booking request shows the in-chat sign-in form; no booking request is made');
+  ok('guest: in-chat sign-in shows the account email read-only and asks only for the password');
   await shot('1-sign-in');
 
-  // 3. Wrong password: error shown, password field cleared, still signed out.
-  await form.getByLabel('Email').fill(EMAIL);
+  // 5. Wrong password: error shown, password field cleared, still signed out.
   await form.getByLabel('Password', {exact: true}).fill(WRONG_PASSWORD);
-  await form.getByRole('button', {name: 'Sign in'}).click();
+  await form.getByRole('button', {name: 'Continue'}).click();
   await page.getByText('Incorrect email or password. Please try again.').waitFor();
   assert.equal(await form.getByLabel('Password', {exact: true}).inputValue(), '');
   assert.equal(requests.filter((r) => r.path.startsWith('/rest/v1/bookings')).length, 0);
@@ -247,13 +304,19 @@ async function main() {
 
   // Correct password: signInWithPassword, then the customer's own bookings.
   await form.getByLabel('Password', {exact: true}).fill(PASSWORD);
-  await form.getByRole('button', {name: 'Sign in'}).click();
+  await form.getByRole('button', {name: 'Continue'}).click();
   await page.getByText('Which test drive would you like to move?').waitFor();
   const tokenCalls = requests.filter((r) => r.path.startsWith('/auth/v1/token'));
+  // Profile sign-in, the wrong password, the right one: all email + password.
   assert.deepEqual(
     tokenCalls.map((r) => r.path),
-    ['/auth/v1/token?grant_type=password', '/auth/v1/token?grant_type=password'],
+    Array(3).fill('/auth/v1/token?grant_type=password'),
   );
+  for (const call of tokenCalls) {
+    const sent = JSON.parse(call.body);
+    assert.equal(sent.email, EMAIL);
+    assert.ok(!('phone' in sent));
+  }
   assert.equal(requests.filter((r) => r.path.startsWith('/auth/v1/signup')).length, 0);
   ok('right password: signed in with signInWithPassword (never sign-up)');
 
@@ -338,16 +401,93 @@ async function main() {
     .history.map((turn) => turn.content)
     .join('\n');
   assert.match(history, /\[Booking panel shown: reschedule\]/);
-  assert.ok(!/b-a-|9876543210/.test(history));
+  assert.ok(!/b-a-|9876543210|phone/i.test(history));
   ok(
     'privacy: passwords only ever sent to /auth/v1/token; chat history has no booking ids or phone numbers',
   );
 
-  // Password not left in the page or browser storage.
+  // Password not left in the page or browser storage (only the account email is remembered).
   const stored = await page.evaluate(() => JSON.stringify({...localStorage, ...sessionStorage}));
   assert.ok(!stored.includes(PASSWORD) && !stored.includes(WRONG_PASSWORD));
+  assert.equal(await page.evaluate(() => localStorage.getItem('tricity-account-email-v1')), EMAIL);
   assert.equal(await page.locator('input[type="password"]').count(), 0);
   ok('no password in local/session storage or left in any field');
+
+  // --- A new device: no account known, booking a car from the chat --------------
+  const fresh = await browser.newPage({
+    viewport: {width: 400, height: 860},
+    deviceScaleFactor: SHOTS ? 2 : 1,
+  });
+  fresh.on('pageerror', (error) => consoleErrors.push(String(error)));
+  await fresh.route(`${SUPABASE}/**`, handle);
+  await fresh.addInitScript(() => localStorage.setItem('tricity-rizz-guide-seen-v1', '1'));
+  await fresh.goto(APP);
+  await fresh
+    .getByRole('navigation', {name: 'Primary navigation'})
+    .getByRole('button', {name: 'Rizz AI'})
+    .click();
+  await fresh.getByPlaceholder('Ask Rizz AI anything').fill('Book a test drive for the Creta');
+  await fresh.getByRole('button', {name: 'Send message'}).click();
+  await fresh.getByText('Great choice, let us get the Creta booked.').waitFor();
+  const bookForm = fresh.getByRole('form', {name: 'Sign in to continue'});
+  await bookForm.waitFor();
+  assert.equal(await bookForm.getByLabel('Account email').count(), 0);
+  assert.equal(await bookForm.getByLabel('Email', {exact: true}).inputValue(), '');
+  ok('new device: no email is invented; the customer types it once');
+
+  // 6. A phone number is refused as an identifier, before Supabase Auth is called.
+  const tokenBefore = requests.filter((r) => r.path.startsWith('/auth/v1/token')).length;
+  await bookForm.getByLabel('Email', {exact: true}).fill('98765 43210');
+  await bookForm.getByLabel('Password', {exact: true}).fill(PASSWORD);
+  await bookForm.getByRole('button', {name: 'Continue'}).click();
+  await fresh
+    .getByText("Phone numbers can't be used to sign in. Use the email address on your account.")
+    .waitFor();
+  assert.equal(await bookForm.getByLabel('Password', {exact: true}).inputValue(), '');
+  assert.equal(requests.filter((r) => r.path.startsWith('/auth/v1/token')).length, tokenBefore);
+  ok('phone number: refused as a sign-in identifier; nothing sent to Supabase Auth');
+  if (SHOTS) await fresh.screenshot({path: `${SHOTS}/8-phone-refused.png`});
+
+  // 4 & 9. Correct email + password: the pending booking continues (booking form opens).
+  await bookForm.getByLabel('Email', {exact: true}).fill(EMAIL);
+  await bookForm.getByLabel('Password', {exact: true}).fill(PASSWORD);
+  await bookForm.getByRole('button', {name: 'Continue'}).click();
+  const sheet = fresh.getByRole('dialog', {name: 'Book a test drive'});
+  await sheet.waitFor();
+  await sheet.getByText('Hyundai Creta').first().waitFor();
+  ok('signed in: the pending booking continues straight into the Creta booking form');
+
+  // 7. No phone number anywhere in the booking journey.
+  assert.equal(await sheet.locator('input[type="tel"], input[name="tel"]').count(), 0);
+  assert.equal(await sheet.getByText(/phone/i).count(), 0);
+  assert.equal(await sheet.getByText(/call you/i).count(), 0);
+  ok('booking form: no phone number field, label or promise of a call');
+  if (SHOTS) await fresh.screenshot({path: `${SHOTS}/9-booking-form.png`});
+
+  // 8 & 10. Booked without a phone number, for the signed-in account only.
+  await sheet.getByRole('button', {name: 'Confirm test drive'}).click();
+  await fresh.getByText(/^Test drive booked for /).waitFor();
+  const insert = requests.find(
+    (r) => r.method === 'POST' && r.path.startsWith('/rest/v1/bookings'),
+  );
+  const inserted = JSON.parse(insert.body);
+  assert.equal(inserted.user_id, USER_A);
+  assert.equal(subOf(insert.headers), USER_A);
+  assert.ok(!('customer_phone' in inserted));
+  assert.doesNotMatch(insert.path, /phone/);
+  assert.equal(bookings.at(-1).user_id, USER_A);
+  ok('book: created for the verified user with no phone number in the payload or select');
+
+  // No password or phone number in anything sent outside Supabase Auth.
+  for (const call of requests.filter((r) => !r.path.startsWith('/auth/v1/token'))) {
+    assert.ok(!call.body.includes(PASSWORD), `password leaked to ${call.path}`);
+    if (call.method !== 'GET') assert.ok(!/customer_phone/.test(call.body), call.path);
+  }
+  const freshStored = await fresh.evaluate(() =>
+    JSON.stringify({...localStorage, ...sessionStorage}),
+  );
+  assert.ok(!freshStored.includes(PASSWORD));
+  ok('privacy: no password in requests or storage on the new device either');
 
   assert.deepEqual(consoleErrors, []);
   await browser.close();

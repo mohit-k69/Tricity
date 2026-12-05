@@ -10,6 +10,13 @@ import {
 import {supabase} from '../lib/supabase';
 import {createAuthService, toAuthUser} from '../services/authService';
 import type {AuthResult, AuthUser} from '../types/auth';
+import {
+  browserStorage,
+  forgetAccountEmail,
+  recallAccountEmail,
+  rememberAccountEmail,
+} from '../utils/accountEmail';
+import {normalizeEmail} from '../utils/authValidation';
 
 export interface AuthState {
   user: AuthUser | null;
@@ -17,8 +24,13 @@ export interface AuthState {
   isReady: boolean;
   /** Signs in, or creates the account when the email is new. */
   signInOrSignUp: (email: string, password: string) => Promise<AuthResult>;
-  /** Signs in an existing account only (email, or phone if enabled). */
-  signIn: (identifier: string, password: string) => Promise<AuthResult>;
+  /** Signs in an existing account only, with its email and password. */
+  signIn: (email: string, password: string) => Promise<AuthResult>;
+  /**
+   * The account email this device knows: the signed-in user's, else the
+   * last one that signed in here. Null when there is none (never invented).
+   */
+  knownEmail: string | null;
   updateName: (name: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
   /** Permanently deletes the account (and its bookings) from the backend. */
@@ -37,11 +49,20 @@ export interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 const service = createAuthService(supabase);
+const storage = browserStorage();
 
 export function AuthProvider({children}: {children: ReactNode}) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [rememberedEmail, setRememberedEmail] = useState(() => recallAccountEmail(storage));
+
+  // Every signed-in account (Profile, the chat, a restored session) is remembered by email only.
+  const userEmail = user?.email ? normalizeEmail(user.email) : '';
+  if (userEmail && userEmail !== rememberedEmail) setRememberedEmail(userEmail);
+  useEffect(() => {
+    if (userEmail) rememberAccountEmail(storage, userEmail);
+  }, [userEmail]);
 
   useEffect(() => {
     let isActive = true;
@@ -76,8 +97,8 @@ export function AuthProvider({children}: {children: ReactNode}) {
     return result;
   }, []);
 
-  const signIn = useCallback(async (identifier: string, password: string) => {
-    const result = await service.signIn(identifier, password);
+  const signIn = useCallback(async (email: string, password: string) => {
+    const result = await service.signIn(email, password);
     setUser(result.user);
     return result;
   }, []);
@@ -95,6 +116,8 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
   const deleteAccount = useCallback(async () => {
     await service.deleteAccount();
+    forgetAccountEmail(storage);
+    setRememberedEmail(null);
     setUser(null);
   }, []);
 
@@ -107,12 +130,15 @@ export function AuthProvider({children}: {children: ReactNode}) {
     return false;
   }, [user]);
 
+  const knownEmail = userEmail || rememberedEmail;
+
   const value = useMemo<AuthState>(
     () => ({
       user,
       isReady,
       signInOrSignUp,
       signIn,
+      knownEmail,
       updateName,
       signOut,
       deleteAccount,
@@ -126,6 +152,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       isReady,
       signInOrSignUp,
       signIn,
+      knownEmail,
       updateName,
       signOut,
       deleteAccount,

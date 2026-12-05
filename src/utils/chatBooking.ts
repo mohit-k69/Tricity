@@ -199,7 +199,7 @@ export const bookingPanelText = {
   rescheduleQuestion: (carName: string, booking: Booking, date: string, city: string) =>
     `Move your ${carName} test drive from ${when(booking.preferred_date, booking.showroom_city)} to ${when(date, city)}?`,
   rescheduled: (carName: string, date: string, city: string) =>
-    `Done. Your ${carName} test drive is now on ${when(date, city)}. The showroom will call you to confirm a time.`,
+    `Done. Your ${carName} test drive is now on ${when(date, city)}.`,
   cancelQuestion: (carName: string, booking: Booking) =>
     `Cancel your ${carName} test drive on ${when(booking.preferred_date, booking.showroom_city)}?`,
   cancelled: (carName: string, booking: Booking) =>

@@ -72,20 +72,20 @@ export function formatBookingDate(value: string): string {
   return date ? BOOKING_DATE_FORMAT.format(date) : value;
 }
 
-/** Returns the cleaned booking, or throws a BookingError saying what to fix. */
+/**
+ * Returns the cleaned booking, or throws a BookingError saying what to fix.
+ * Only the known fields are kept, so nothing else (e.g. a phone number) is sent.
+ */
 export function validateNewBooking(input: NewBooking): NewBooking {
   const car_id = input.car_id?.trim();
   const customer_name = input.customer_name?.trim().replace(/\s+/g, ' ');
-  const customer_phone = input.customer_phone?.trim();
   if (!car_id) throw new BookingError('Choose a car to test drive.');
   if (!customer_name) throw new BookingError('Enter your name.');
-  if (!customer_phone) throw new BookingError('Enter your phone number.');
   if (!isDbDate(input.preferred_date)) throw new BookingError('Choose a valid date.');
   if (!isShowroomCity(input.showroom_city)) throw new BookingError('Choose a showroom city.');
   return {
     car_id,
     customer_name,
-    customer_phone,
     preferred_date: input.preferred_date,
     showroom_city: input.showroom_city,
   };

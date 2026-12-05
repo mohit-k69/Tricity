@@ -1,4 +1,4 @@
-import {Eye, EyeOff, LockKeyhole} from 'lucide-react';
+import {Eye, EyeOff, LockKeyhole, UserRound} from 'lucide-react';
 import {useId, useRef, useState, type FormEvent} from 'react';
 import type {AuthState} from '../../context/AuthContext';
 import {userMessage} from '../../types/errors';
@@ -8,25 +8,34 @@ import {fieldClass} from '../ui/styles';
 
 /**
  * Compact sign-in inside the conversation, for booking requests from guests.
+ * The account's email is already known (`email`) and shown read-only, so
+ * the customer types only their password. Only when this device knows no
+ * account (or the customer says it isn't theirs) is an email field shown:
+ * an email is never guessed.
+ *
  * A separate form, never the chat composer: the password stays in this
  * component's state, goes only to Supabase Auth (signInWithPassword), and is
  * cleared after every attempt. It is never added to the conversation, the
- * chat history or anything sent to Rizz.
+ * chat history, browser storage or anything sent to Rizz.
  */
 export function ChatSignInCard({
   auth,
+  email,
   reason,
   onSignedIn,
   onDismiss,
 }: {
   auth: Pick<AuthState, 'signIn'>;
+  /** The account email this device knows, or null. */
+  email: string | null;
   /** e.g. "Sign in to see and change your test drives." */
   reason: string;
   onSignedIn: () => void;
   onDismiss: () => void;
 }) {
   const id = useId();
-  const [identifier, setIdentifier] = useState('');
+  // Typed only when no account email is known on this device.
+  const [typedEmail, setTypedEmail] = useState<string | null>(email ? null : '');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +44,7 @@ export function ChatSignInCard({
   const emailId = `${id}-email`;
   const passwordId = `${id}-password`;
   const errorId = `${id}-error`;
+  const accountEmail = typedEmail ?? email ?? '';
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -42,7 +52,7 @@ export function ChatSignInCard({
     setError(null);
     setIsBusy(true);
     try {
-      await auth.signIn(identifier, password);
+      await auth.signIn(accountEmail, password);
       onSignedIn();
     } catch (caught) {
       setError(userMessage(caught));
@@ -71,24 +81,58 @@ export function ChatSignInCard({
       </p>
       <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{reason}</p>
 
-      <FieldLabel htmlFor={emailId} className="mt-3">
-        Email
-      </FieldLabel>
-      <input
-        id={emailId}
-        name="email"
-        type="email"
-        inputMode="email"
-        autoComplete="username"
-        autoCapitalize="none"
-        spellCheck={false}
-        placeholder="name@example.com"
-        value={identifier}
-        onChange={(event) => setIdentifier(event.target.value)}
-        disabled={isBusy}
-        aria-describedby={errorId}
-        className={`mt-1.5 ${fieldClass(error !== null)}`}
-      />
+      {typedEmail === null ? (
+        <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-surface-pill/70 px-3 py-2">
+          <UserRound
+            className="h-4 w-4 shrink-0 text-ink-secondary"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          {/* Read-only, so password managers can still pair it with the password. */}
+          <input
+            id={emailId}
+            name="email"
+            type="email"
+            autoComplete="username"
+            value={accountEmail}
+            readOnly
+            aria-label="Account email"
+            className="min-w-0 flex-1 truncate bg-transparent text-[14px] font-medium text-ink-primary outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setTypedEmail('');
+              setError(null);
+            }}
+            disabled={isBusy}
+            className="shrink-0 text-[12.5px] font-semibold text-ink-secondary underline underline-offset-2 hover:text-ink-primary disabled:opacity-60"
+          >
+            Not you?
+          </button>
+        </div>
+      ) : (
+        <>
+          <FieldLabel htmlFor={emailId} className="mt-3">
+            Email
+          </FieldLabel>
+          <input
+            id={emailId}
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="name@example.com"
+            value={typedEmail}
+            onChange={(event) => setTypedEmail(event.target.value)}
+            disabled={isBusy}
+            aria-describedby={errorId}
+            className={`mt-1.5 ${fieldClass(error !== null)}`}
+          />
+        </>
+      )}
 
       <FieldLabel htmlFor={passwordId} className="mt-3">
         Password
@@ -126,10 +170,10 @@ export function ChatSignInCard({
 
       <PrimaryButton
         isBusy={isBusy}
-        disabled={identifier.trim() === '' || password === ''}
+        disabled={accountEmail.trim() === '' || password === ''}
         className="mt-3.5"
       >
-        Sign in
+        Continue
       </PrimaryButton>
       <button
         type="button"
