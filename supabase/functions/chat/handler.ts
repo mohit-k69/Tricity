@@ -234,6 +234,10 @@ function constrainSearch(profile: BuyerProfile) {
   };
 }
 
+const AGREES =
+  /^\W*(yes|yeah|yep|sure|ok(ay)?|fine|of course|definitely|absolutely|why not|i'?m (flexible|open)|flexible|open to (it|that|other)|other colou?rs (are|is) (fine|ok(ay)?))\b/i;
+const DISAGREES = /\b(no|not|only|never|nothing else|don'?t|do not|must)\b/i;
+
 const NO_DISCOVERY_QUESTION_INTENTS = new Set(['booking', 'off_topic']);
 
 /** The model's final JSON (tolerates code fences and stray prose around it). */
@@ -405,16 +409,35 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
   let profile = selection ? applySelection(before, selection) : before;
   let update: ProfileUpdate | null = null;
   if (!selection && deps.extractProfile) {
-    try {
-      update = await deps.extractProfile({
-        profile,
-        hadProfile: request.hadProfile,
-        history,
-        message,
-      });
-    } catch (error) {
-      deps.log?.({profile_error: error instanceof Error ? error.message : String(error)});
+    // One retry: a missed reading would let the turn skip the gate.
+    for (let attempt = 1; attempt <= 2 && !update; attempt += 1) {
+      try {
+        update = await deps.extractProfile({
+          profile,
+          hadProfile: request.hadProfile,
+          history,
+          message,
+        });
+      } catch (error) {
+        deps.log?.({
+          profile_error: error instanceof Error ? error.message : String(error),
+          attempt,
+        });
+      }
     }
+  }
+  // A plain yes to "Would you consider other colours?" means other colours are fine,
+  // even if the model's reading missed it (it can never touch anything but colour).
+  if (
+    !selection &&
+    before.last_question === 'color_flex' &&
+    !update?.color_flexibility &&
+    !update?.color &&
+    !update?.keep_requirements &&
+    AGREES.test(message) &&
+    !DISAGREES.test(message)
+  ) {
+    profile = applySelection(profile, {slot: 'color_flex', value: 'any'});
   }
   if (update) {
     // A hard requirement changes only if the customer's own words are about it.

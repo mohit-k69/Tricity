@@ -750,6 +750,18 @@ const DISCOVERY_SCENARIOS: Scenario[] = [
           'petrol sedans within ₹10 lakh',
           (car) => isSedanUnder10(car) && car.fuel_type === 'Petrol',
         ),
+        // The tapped answers drive the search itself, not just the cards.
+        ...(carSearches(last).length ? [] : ['last turn: did not search']),
+        ...searchesKeep(
+          last,
+          'last turn',
+          'the tapped Petrol + Sedan + ₹10 lakh',
+          (f) =>
+            /petrol/i.test(f.fuel_type ?? '') &&
+            /sedan/i.test(f.body_type ?? '') &&
+            f.max_price_inr === 1_000_000 &&
+            !f.color,
+        ),
         ...results.flatMap((r, i) =>
           searchesKeep(r, `turn ${i + 1}`, 'the ₹10 lakh budget', budgetKept(1_000_000)),
         ),

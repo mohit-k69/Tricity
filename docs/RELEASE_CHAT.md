@@ -28,6 +28,65 @@ changes). They don't apply to server code using the service role.
 export PROJECT_REF=<project ref>
 ```
 
+## Preview first (staging project, production untouched)
+
+The app calls `${VITE_SUPABASE_URL}/functions/v1/chat`, so a Vercel Preview
+with the production URL talks to the production function. To test this
+release in Preview, give Preview its own Supabase project.
+
+The base tables (`cars`, `bookings`, `policy_chunks` and their policies)
+were created in the SQL editor and are not in `supabase/migrations/`, so
+copy the schema from production first. The dumps only read production.
+Keep them outside the repository.
+
+```bash
+export PROD_REF=<production ref> STAGING_REF=<staging ref>
+```
+
+```bash
+supabase db dump --linked --schema public -f ~/tricity-backups/schema.sql
+```
+
+(run while linked to production), then:
+
+```bash
+pg_dump "$PROD_DB_URL" --data-only --table public.cars --table public.policy_chunks -f ~/tricity-backups/data.sql
+```
+
+(`PROD_DB_URL`: the production connection string from Dashboard, Connect.)
+
+In the staging project: enable the `vector` extension, apply
+`schema.sql`, then `data.sql` (no bookings or users are copied), then:
+
+```bash
+supabase link --project-ref "$STAGING_REF"
+```
+
+```bash
+supabase migration repair 20261203000000 --status applied --linked
+```
+
+Skip that repair if `delete_my_account` is not in the dumped schema. Then:
+
+```bash
+supabase db push --linked
+```
+
+```bash
+supabase secrets set OPENROUTER_API_KEY=... CHAT_MODEL=openai/gpt-5.6-luna EMBEDDING_MODEL=openai/text-embedding-3-small --project-ref "$STAGING_REF"
+```
+
+```bash
+supabase functions deploy chat --project-ref "$STAGING_REF"
+```
+
+In Vercel (Project, Settings, Environment Variables), set
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for **Preview
+only** to the staging project's values, then redeploy the Preview. Sign-up
+in staging needs its own Auth settings (site URL = the Preview URL).
+Run the smoke tests in step 3 against the Preview. When it is good, follow
+steps 0 to 4 below for production.
+
 ## 0. Backups (before anything else)
 
 Keep these outside the repository (it is public):

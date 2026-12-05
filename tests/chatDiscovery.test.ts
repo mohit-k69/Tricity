@@ -656,3 +656,33 @@ test('booking a test drive still shows that car while discovery is open', async 
   );
   assert.deepEqual(response.quick_replies, [], 'no discovery question on a booking turn');
 });
+
+test('reading the message: one retry, and a plain yes to the colour question is never lost', async () => {
+  const model = scripted([answer({lead_text: 'Great. How will you mostly use the car?'})]);
+  const {chatDeps} = deps(model);
+  let calls = 0;
+  chatDeps.extractProfile = async () => {
+    calls += 1;
+    if (calls === 1) throw new Error('timeout');
+    return {intent: 'shopping'}; // read, but nothing about colour
+  };
+  const asked = {
+    ...PINK_SEDAN,
+    fuel: ['Diesel'],
+    last_question: 'color_flex',
+    asked: {color_flex: 1},
+  };
+  const response = await answerChat(
+    {message: "Yes, I'm flexible.", buyer_profile: asked},
+    chatDeps,
+  );
+  assert.equal(calls, 2);
+  assert.equal(response.buyer_profile.color_flex, 'any');
+  assert.deepEqual(response.buyer_profile.fuel, ['Diesel'], 'fuel untouched');
+  assert.equal(response.buyer_profile.max_budget_inr, 1_000_000, 'budget untouched');
+
+  for (const message of ['No, only pink.', 'Yes but only pink']) {
+    const keep = await answerChat({message, buyer_profile: asked}, deps(scripted([]), {}).chatDeps);
+    assert.equal(keep.buyer_profile.color_flex, 'strict', message);
+  }
+});
