@@ -151,6 +151,12 @@ Smoke test in the app, as a guest and signed in:
   `trade_in.md · 2. Inspection & Valuation Process`.
 - "Do you give a free car wash with every service?" says the policies don't
   cover it, with no source chip.
+- "My budget is around ₹10 lakh and I want a pink sedan." (if no pink sedan
+  is in stock within ₹10 lakh) shows no cards, says so, and offers four
+  buttons. "Other colours are fine" keeps the budget and sedan, asks how the
+  car will be used (four buttons), then fuel, mileage and so on, and shows
+  cars only once those are answered.
+- "Just show me some SUVs under ₹15 lakh" shows SUVs within ₹15 lakh at once.
 
 More checks: "Manual testing in the app" in `docs/RAG_EVALUATION.md`.
 
@@ -166,7 +172,13 @@ After step 4, with a test account that has a booking:
 
 Function logs (Dashboard, Edge Functions, `chat`, Logs) should show
 `search_cars` / `search_policies` lines (`search_policies` with mode
-`hybrid`) and no `rate_limit_error`.
+`hybrid`), a `discovery` line per buying turn, and no `rate_limit_error`,
+`profile_error` or `inventory_error`.
+
+Discovery adds no migration and no secret. Each typed message in a buying
+conversation makes one extra small OpenRouter call (`update_buyer_profile`,
+at most 600 tokens out); tapped quick replies make none. The gate reads the
+available cars once per buying turn (one `public.cars` query).
 
 ## 4. Release the app
 

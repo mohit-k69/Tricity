@@ -104,8 +104,23 @@ export type Embed = (text: string) => Promise<number[]>;
 
 export type CarSearchMode = 'keyword' | 'semantic' | 'hybrid';
 
+/**
+ * How a search is kept inside the customer's hard requirements (see
+ * discovery.ts): the filters to use instead of the model's, a check every
+ * returned car must pass, and how many rows to fetch before that check.
+ */
+export interface PreparedCarSearch {
+  args: CarSearchArgs;
+  keep?: (car: CarRow) => boolean;
+  fetchLimit?: number;
+  /** The requirements applied, in plain words, for the model. */
+  enforced?: string[];
+}
+
 export interface CarSearchResult {
   mode: CarSearchMode;
+  /** The customer's requirements that were applied to this search. */
+  enforced?: string[];
   /** Set when semantic search failed and keyword mode answered instead. */
   fallback?: 'embedding_failed';
   semantic_query?: string;
@@ -294,35 +309,41 @@ function checkEmbedding(embedding: number[]): number[] {
 export async function searchCars(
   rawArgs: unknown,
   deps: {store: RetrievalStore; embed: Embed},
+  prepare?: (args: CarSearchArgs) => PreparedCarSearch,
 ): Promise<CarSearchResult> {
-  const args = normalizeCarSearchArgs(rawArgs);
+  const prepared = prepare?.(normalizeCarSearchArgs(rawArgs)) ?? {
+    args: normalizeCarSearchArgs(rawArgs),
+  };
+  const {args} = prepared;
   const mode = chooseCarSearchMode(args);
+  const limit = prepared.keep ? (prepared.fetchLimit ?? CAR_RESULT_LIMIT) : CAR_RESULT_LIMIT;
+  const finish = (cars: CarRow[]) =>
+    (prepared.keep ? cars.filter(prepared.keep) : cars).slice(0, CAR_RESULT_LIMIT);
+  const enforced = prepared.enforced?.length ? {enforced: prepared.enforced} : {};
 
   if (mode === 'keyword') {
-    const cars = await deps.store.keywordSearchCars(args.filters, CAR_RESULT_LIMIT);
-    return {mode, filters: args.filters, cars};
+    const cars = finish(await deps.store.keywordSearchCars(args.filters, limit));
+    return {mode, ...enforced, filters: args.filters, cars};
   }
 
   let embedding: number[];
   try {
     embedding = checkEmbedding(await deps.embed(args.semantic_query!));
   } catch {
-    const cars = await deps.store.keywordSearchCars(args.filters, CAR_RESULT_LIMIT);
+    const cars = finish(await deps.store.keywordSearchCars(args.filters, limit));
     return {
       mode: 'keyword',
+      ...enforced,
       fallback: 'embedding_failed',
       semantic_query: args.semantic_query,
       filters: args.filters,
       cars,
     };
   }
-  const cars = await deps.store.matchCars(
-    args.semantic_query!,
-    embedding,
-    args.filters,
-    CAR_RESULT_LIMIT,
+  const cars = finish(
+    await deps.store.matchCars(args.semantic_query!, embedding, args.filters, limit),
   );
-  return {mode, semantic_query: args.semantic_query, filters: args.filters, cars};
+  return {mode, ...enforced, semantic_query: args.semantic_query, filters: args.filters, cars};
 }
 
 /**
@@ -377,12 +398,17 @@ export function carResultForModel(result: CarSearchResult): Json {
       ? {note: 'Semantic search was unavailable; these are keyword matches.'}
       : {}),
     filters_applied: result.filters,
+    ...(result.enforced
+      ? {
+          customer_requirements_applied: `${result.enforced.join(', ')} (always applied; only the customer can change them)`,
+        }
+      : {}),
     ...(result.semantic_query ? {semantic_query: result.semantic_query} : {}),
     result_count: result.cars.length,
     ...(result.cars.length === 0
       ? {
           no_match:
-            'No car matched every filter. Tell the customer plainly what is missing. You may search again without a non-essential filter such as colour or city, but never raise max_price_inr unless the customer has given a new maximum budget.',
+            "No car matched every filter. Tell the customer plainly what is missing. Never drop one of the customer's requirements yourself (budget, body type, fuel, transmission, seats, colour, mileage) and never raise max_price_inr unless the customer has given a new maximum budget.",
         }
       : {}),
     cars: result.cars.map((car) => ({

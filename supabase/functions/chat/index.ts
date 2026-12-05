@@ -14,7 +14,7 @@
  */
 import {createClient} from 'npm:@supabase/supabase-js@2';
 import {createRateLimitStore, createSupabaseStore, type SupabaseLike} from './db.ts';
-import {answerChat, BadRequestError} from './handler.ts';
+import {answerChat, BadRequestError, createProfileExtractor} from './handler.ts';
 import {createOpenRouter, DEFAULT_CHAT_MODEL, DEFAULT_EMBEDDING_MODEL} from './openrouter.ts';
 import {
   bearerToken,
@@ -82,6 +82,7 @@ const openRouter = createOpenRouter({
 const store = createSupabaseStore(supabase as unknown as SupabaseLike);
 const rateLimitStore = createRateLimitStore(supabase as unknown as SupabaseLike);
 const limits = limitsFromEnv(env);
+const extractProfile = createProfileExtractor(openRouter.complete);
 
 /** A verified user id for signed-in callers, otherwise a hashed client IP. */
 async function callerKey(request: Request): Promise<string> {
@@ -131,6 +132,7 @@ Deno.serve(async (request) => {
       embed: openRouter.embed,
       store,
       checkRateLimit: () => checkRateLimit(request),
+      extractProfile,
       log,
     });
     return json(response);

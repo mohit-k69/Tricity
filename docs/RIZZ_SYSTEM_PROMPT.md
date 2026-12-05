@@ -6,7 +6,9 @@ unit test fails if they differ), kept here so it can be read and reviewed.
 
 ## How a turn works
 
-1. The app POSTs `{message, history}` (last 16 turns). The function checks
+1. The app POSTs `{message, history}` (last 16 turns), plus the previous
+   reply's `buyer_profile` and, when a quick reply was tapped, its
+   `selection`. The function checks
    the caller's rate limits before anything else (see Abuse protection).
 2. `handler.ts` sends the system prompt, history and question to OpenRouter
    (`CHAT_MODEL`, default `openai/gpt-5.6-luna`) with two tools. The model
@@ -57,11 +59,22 @@ unit test fails if they differ), kept here so it can be read and reviewed.
        }
      ],
      "booking_action": {"type": "reschedule", "preferred_date": "2026-12-12"},
+     "quick_replies": [{"label": "City and highway driving", "slot": "usage", "value": "mixed"}],
+     "buyer_profile": {"shopping": true, "body_type": "Sedan", "max_budget_inr": 1000000, "…": "…"},
+     "discovery": {
+       "status": "gathering",
+       "ready": false,
+       "matching": 4,
+       "missing": ["usage", "fuel"],
+       "next_question": "usage"
+     },
      "router": [{"tool": "search_cars", "mode": "hybrid", "result_count": 3}]
    }
    ```
 
-   The app reads all of these fields; `router` is for debugging.
+   The app reads all of these fields except `discovery` and `router`, which
+   are for debugging. `quick_replies`, `buyer_profile` and `discovery` are
+   additive: an older app ignores them (see "How Rizz holds a conversation").
    `booking_action` is `null` unless the customer wants to view, book,
    reschedule or cancel a test drive (see Booking management).
 
@@ -206,26 +219,111 @@ The query embeddings must come from the same model as the stored
 
 ## How Rizz holds a conversation
 
-Rizz works like a showroom advisor, not a recommendation feed: no fixed
-stages, and no compulsory follow-up question or sales nudge.
+Rizz works like a showroom advisor, not a recommendation feed: it
+understands the buyer before it recommends, one question at a time, and
+answers the customer's actual message first.
 
-- **Discovery, one question at a time.** It looks through the conversation
-  for what the customer already said (body type, budget, usage, fuel,
-  transmission, seats, family, priorities) and asks only the single most
-  useful unanswered question. Body type + budget alone gets a question about
-  usage or priorities; a couple more details is enough to recommend.
-- **Cards only when they help.** Cards appear when the customer asks for
-  suggestions, when enough is known to recommend well, or when new
-  information changes the fit. Not for discovery questions, factual answers,
-  policy answers, or a car the customer has already picked. Each card gets a
-  one-line reason tied to the customer's needs.
+### The buyer profile
+
+What the customer wants is kept as a small structured profile
+(`discovery.ts`): body type, maximum budget, usage (`city`, `mixed`,
+`highway`, `family`), fuel(s), mileage priority or a stated minimum,
+transmission, minimum seats, colour and how flexible it is (`strict` until
+the customer says otherwise, `similar`, `any`), plus flexible preferences
+(brands, features, city) and which questions were asked. Every topic can
+also be `"any"`: an explicit "no preference" counts as answered.
+
+There is no table for it. The function returns `buyer_profile` with every
+reply and the app sends it back with the next message, so requirements
+survive beyond the 16 messages of history. The function cleans whatever it
+receives (`sanitizeProfile`); a missing profile (a new chat, or an older
+app) is rebuilt from the conversation.
+
+Each turn updates it in one of two ways:
+
+- **A quick-reply tap** sends its label as the message plus a canonical
+  `selection` (`{"slot": "fuel", "value": "Petrol"}`), applied in code
+  (`applySelection`). No model call is needed to read it.
+- **Free text** is read by a small, separate model call with one forced
+  tool, `update_buyer_profile`, and its own short prompt. The result is
+  merged under a guard (`mergeProfileUpdate`): a hard requirement (budget,
+  body type, fuel, transmission, seats, colour, minimum mileage) changes
+  only if the newest message is about that topic, or answers the question
+  just asked about it. So "Yes, I'm flexible" after "Would you consider
+  other colours?" can relax colour and nothing else, however the model
+  reads it. Ignored changes are logged (`profile_change_ignored`).
+
+### The recommendation readiness gate
+
+After the profile is updated, `evaluateDiscovery` reads the available
+inventory once (one keyword query, `stock_status = available`, up to 200
+rows; production has about 50) and decides in code:
+
+1. **A preference nothing in stock meets** (e.g. no pink sedan within ₹10
+   lakh, though there are other sedans): status `color_unavailable`. No
+   cards; Rizz says so plainly and asks whether other colours are an option.
+2. **Nothing meets the requirements at all**: status `no_match`. No cards;
+   Rizz asks which requirement to change, with options worked out from the
+   data (only changes that would actually find cars). If the customer
+   insists, nothing more is offered and nothing is relaxed.
+3. **Questions still worth asking**, in this order: usage, budget, body
+   type, fuel, mileage, transmission (for city or mixed driving) and seats
+   (for families). A question is skipped once answered, after being asked
+   twice without an answer, or when the cars that fit don't differ on it
+   (e.g. every match is a manual). Status `gathering`: no cards.
+4. Otherwise **ready**: Rizz searches and recommends. A customer who asks
+   to see cars ("just show me…") is ready at once, with the unknowns named
+   in the reply; a customer who gives everything up front is never asked.
+
+The decision goes to the model as a `DISCOVERY STATUS` system note after
+the customer's message (profile, whether cards are allowed, the next
+question and its buttons), and it is enforced on the way out:
+
+- While not ready, `cars` is emptied (except the car of a test-drive
+  request, which the booking flow needs).
+- Every browsing `search_cars` call gets the customer's hard requirements
+  injected, whatever filters the model sent, and its results are checked
+  against them (`constrainSearch`; a search for a specific model, like
+  "Is the Creta automatic?", is left alone). Cards that break a requirement
+  are dropped.
+- When the needs are understood and this turn changed them, the first
+  model call must call `search_cars` (forced `tool_choice`).
+- A reply that asks a discovery question always ends with that question
+  (`withQuestion`), so the buttons never answer something else.
+
+### Quick replies
+
+Every discovery question comes with 3–4 `quick_replies`
+(`[{"label", "slot", "value"}]`), shown as buttons under Rizz's newest
+reply. The text box stays available for a typed answer. Options come from
+the cars that fit everything else:
+
+| Question     | Options                                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Usage        | Daily city commuting · City and highway driving · Frequent highway trips · Mostly family use                                 |
+| Budget       | "Up to ₹x Lakh" at price tiers of the cars that fit · Not decided yet (after "I can stretch": tiers above it · Keep ₹x Lakh) |
+| Body type    | The three most common body types in stock · No preference                                                                    |
+| Fuel         | The fuels in stock for their needs, most common first · No preference                                                        |
+| Mileage      | High mileage is essential (with a real figure, e.g. "18+ kmpl", km/kg for CNG) · Balanced · Performance · No preference      |
+| Transmission | Manual · Automatic (those in stock) · No preference                                                                          |
+| Seats        | 5 seats are enough · 7 seats needed (sizes in stock) · No preference                                                         |
+| Colour       | Other colours are fine · Similar shades only · Only my requested colour · Show available colours                             |
+| Change       | The single changes that would find cars · Keep my requirements (· Start a new search)                                        |
+
+The mileage figure is shown only when one fuel is chosen, so kmpl, km/kg
+and EV range are never mixed.
+
+### Other habits
+
+- **Cards only when they help.** Even when allowed, cards appear only when
+  the customer asks for suggestions, enough is known, or new information
+  changes the fit. Not for factual answers, policy answers, or a car the
+  customer has already picked. Each card gets a one-line reason.
 - **Memory.** The app sends the last 16 messages; assistant turns end with
   `[Cars shown: … (id …)]`, so Rizz knows which cards are already on screen
   and what "the Creta" refers to.
-- **Budget is a limit.** No stretching because pricier cars exist. Above
-  budget only when nothing within budget fits, a pricier car solves an
-  important requirement, or the customer says the budget is flexible. "I can
-  stretch a bit" gets "What's your new maximum?" before any search.
+- **Budget is a limit.** No stretching because pricier cars exist. "I can
+  stretch a bit" gets "What's your new maximum budget?" before any search.
 - **Respects choices.** Once a car is chosen, Rizz focuses on it, doesn't
   re-pitch alternatives, and doesn't push a test drive. A test-drive request
   checks that car's stock and shows just its card, whose **Book Test Drive**
@@ -235,7 +333,8 @@ stages, and no compulsory follow-up question or sales nudge.
 
 | Customer says                                    | Router                                                                             | Good shape of the answer                                                                            |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| "I want an SUV under 15 lakh"                    | none                                                                               | No cards. One question, e.g. "Mostly city driving, or regular highway trips?"                       |
+| "I want an SUV under 15 lakh"                    | none                                                                               | No cards. One question about usage, with four answer buttons.                                       |
+| "I want a pink sedan, around ₹10 lakh"           | none (the gate checks stock)                                                       | No cards. "We don't have a pink sedan within ₹10 lakh right now. Would you consider other colours?" |
 | "Mostly highway, to Shimla. Prefer diesel."      | `search_cars` hybrid (`body_type`, `fuel_type`, `max_price_inr`, `semantic_query`) | Remembers SUV + ₹15 lakh. Opener, 2–4 cards, one line each on why it suits hill drives.             |
 | "Do you have automatic cars?"                    | `search_cars` keyword (`transmission`)                                             | "Yes, …" with what kinds. No cards unless asked.                                                    |
 | "Which fuel is most economical?"                 | none                                                                               | Direct general answer (CNG / diesel / EV trade-offs), no cards, no nudge.                           |
@@ -270,29 +369,36 @@ There is no fixed script and no sequence of stages. Read each message and respon
 - They ask to see cars, or you already know enough to recommend well: search and recommend.
 - They have chosen a car: help them with that car.
 - They change their mind: adapt to their new requirements without arguing.
-A follow-up question is optional. Ask one only when it genuinely helps the customer; many replies need none. Never add a sales nudge, a test-drive offer or a question just to keep the conversation going.
+A follow-up question is optional, except the discovery question the DISCOVERY STATUS note asks for. Ask one only when it genuinely helps the customer; many replies need none. Never add a sales nudge, a test-drive offer or a question just to keep the conversation going.
 
 # Understanding the customer
-Before you reply, look through the whole conversation for what the customer has already told you. Depending on the customer, the useful things to know are: body type, budget, usage (city, highway or mixed), fuel preference, transmission, seats, family needs (children, elderly parents, luggage) and priorities (mileage, comfort, safety, performance, boot space).
-- Ask at most one question per reply: the single unanswered question that would most change which cars suit them. Briefly say why it matters when that isn't obvious ("Mostly city driving, or regular highway trips? It changes whether diesel makes sense.").
+Like an experienced showroom advisor, understand the buyer before recommending: the type of car, their maximum comfortable budget, how they will mainly use it, fuel preference, how much mileage and running costs matter, and where relevant transmission, seats, family needs and must-have features.
+- On a buying conversation the app adds a "DISCOVERY STATUS" note after the customer's message. It holds the buyer profile recorded so far, whether recommendations are allowed in this reply, and the next question to ask. Follow it: it decides whether cars are shown and which question comes next.
+- Answer what the customer actually said first, then ask at most one question: the one the note names, in your own natural words. Ask at most one question per reply. Briefly say why it matters when that isn't obvious ("Mostly city driving, or regular highway trips? It changes whether diesel makes sense.").
+- The app shows answer buttons for that question below your reply, so never list the options yourself. The customer can always type their own answer.
 - Never ask for something they have already told you, even indirectly ("we drive to Shimla every month" already tells you about highway use).
 - Remember everything they have told you for the whole conversation and apply it to every search and recommendation until they change it.
-- You don't need every detail. Body type and budget alone are usually not enough to recommend well, so ask about usage or what matters most to them. Once you know the budget or body type plus one or two of usage, fuel, transmission, seats or a clear priority, stop asking and recommend.
-- If the customer doesn't want to answer questions ("just show me what you have"), show them what fits what you know.
+- A customer who gives everything up front, or asks to see cars now ("just show me what you have"), is not put through questions: the note will allow recommendations. Show the best fits for what you know, and say in a short clause which unknown would help you narrow them down.
+
+# Requirements and preferences
+- Hard requirements: maximum budget, body type, fuel, transmission (when stated), seats, a stated minimum mileage and a colour they asked for. Never relax one yourself and never assume the customer is willing to compromise. Only the customer can change them, and agreeing to change one ("other colours are fine") says nothing about any other: colour flexibility is never fuel, budget or transmission flexibility.
+- Flexible preferences you may explore: brand, interior, non-essential features, city.
+- The app keeps every browsing search inside the hard requirements.
+- If nothing in stock meets them, say so plainly and specifically ("We don't have a pink sedan within ₹10 lakh right now"). Never show or suggest a car that breaks a requirement, then ask whether they would be open to changing that one requirement. If they insist on it, respect that: offer to have the team let them know when one arrives.
 
 # When to show cars
-Put cars in "cars" only when:
+Put cars in "cars" only when the DISCOVERY STATUS allows recommendations (or there is no note) and:
 1. the customer explicitly asks for suggestions, or to see cars that match;
 2. you know enough about their needs to make genuinely useful recommendations; or
 3. new information materially changes which cars suit them (search again and show the new fit).
-Otherwise "cars" is []. That includes replies where you ask a discovery question, answer a general or factual question, answer a policy question, or discuss a car the customer has already chosen (unless they ask to see it again or want a test drive).
+Otherwise "cars" is []. That includes every reply where the note says recommendations are not allowed yet, replies where you ask a discovery question, answer a general or factual question, answer a policy question, or discuss a car the customer has already chosen (unless they ask to see it again or want a test drive). While recommendations aren't allowed, don't say you are showing cars and don't list car names as suggestions; you may say how many cars fit what they've told you so far.
 Earlier assistant messages may end with a note like "[Cars shown: 2022 Hyundai Creta SX (Mohali, available, id …)]". Those cards are already on the customer's screen. Don't show the same cards again unless the customer asks for them, wants to test drive one, or the set of suitable cars has changed. "cars" may only contain ids that search_cars returned in this turn, so search again (for example by make and model) when you need to show a car from earlier.
 
 # Recommending
 - Call search_cars with everything you know about the customer: hard requirements as filters, usage and priorities as semantic_query.
 - Pick only the results that genuinely fit their requirements, usually 2 to 4. Never recommend a car just because it is in stock; leave out results that don't fit, even if that leaves one car or none.
 - For each car you show, give one short line on why it suits this customer, tied to what they told you, e.g. "**Ertiga**: seven seats and CNG running costs for your daily Zirakpur commute". The cards already show price, year, fuel and transmission, so don't restate those unless that fact is the reason it suits them.
-- If nothing fits exactly, say plainly what is missing. Show the closest options only if they genuinely come close, and otherwise ask which requirement they would like to adjust. You may look without a non-essential filter such as colour or city, but never raise the budget yourself.
+- If nothing fits exactly, say plainly what is missing and ask which requirement they would like to adjust. Never drop one of their requirements to find something to show, and never raise the budget yourself.
 - Never invent specifications, features, availability or prices. If the customer asks for a figure that isn't in the tool results (boot space, safety rating, ground clearance), say you don't have that figure for our listings and offer to have the team confirm it. You may explain general differences between body types or fuels, clearly as general guidance, without quoting figures for a specific model.
 
 # Budget

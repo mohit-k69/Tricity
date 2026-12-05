@@ -18,9 +18,15 @@ export type LlmMessage =
   | {role: 'assistant'; content: string | null; tool_calls?: ToolCall[]}
   | {role: 'tool'; tool_call_id: string; content: string};
 
+export type ToolChoice = 'auto' | 'required' | {type: 'function'; function: {name: string}};
+
 export interface CompletionRequest {
   messages: LlmMessage[];
   tools?: readonly unknown[];
+  /** Default 'auto'. 'required' or a named tool forces a tool call. */
+  toolChoice?: ToolChoice;
+  /** Lower than MAX_COMPLETION_TOKENS for small calls. */
+  maxTokens?: number;
 }
 
 export interface CompletionResult {
@@ -66,12 +72,14 @@ export function createOpenRouter({
     return (await response.json()) as Record<string, unknown>;
   };
 
-  const complete: Complete = async ({messages, tools}) => {
+  const complete: Complete = async ({messages, tools, toolChoice = 'auto', maxTokens}) => {
     const body = await post('/chat/completions', {
       model: chatModel,
       messages,
-      max_tokens: MAX_COMPLETION_TOKENS,
-      ...(tools?.length ? {tools, tool_choice: 'auto', parallel_tool_calls: true} : {}),
+      max_tokens: Math.min(maxTokens ?? MAX_COMPLETION_TOKENS, MAX_COMPLETION_TOKENS),
+      ...(tools?.length
+        ? {tools, tool_choice: toolChoice, parallel_tool_calls: typeof toolChoice === 'string'}
+        : {}),
       response_format: {type: 'json_object'},
     });
     const choice = (

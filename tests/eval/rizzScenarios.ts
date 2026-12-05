@@ -10,7 +10,12 @@
  * which tools ran with which filters, whether cards were shown, and whether
  * the reply asks a question. Exit code 1 if any scenario fails.
  */
-import {answerChat, type ChatResponse} from '../../supabase/functions/chat/handler.ts';
+import type {Selection} from '../../supabase/functions/chat/discovery.ts';
+import {
+  answerChat,
+  createProfileExtractor,
+  type ChatResponse,
+} from '../../supabase/functions/chat/handler.ts';
 import {
   createOpenRouter,
   DEFAULT_CHAT_MODEL,
@@ -34,6 +39,7 @@ const openRouter = createOpenRouter({
   embeddingModel: process.env.EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL,
 });
 const REPEAT = Math.max(1, Number(process.env.REPEAT) || 1);
+const extractProfile = createProfileExtractor(openRouter.complete);
 
 // --- Sample inventory and policies ------------------------------------------
 
@@ -94,6 +100,7 @@ const INVENTORY: CarRow[] = [
   }),
   row('CAR-BREZZA', 'Maruti', 'Brezza', 985000, {
     variant: 'ZXi',
+    body_type: 'Compact SUV',
     mileage_kmpl: 17.4,
     city: 'Panchkula',
     sector_location: 'Sector 14',
@@ -101,6 +108,7 @@ const INVENTORY: CarRow[] = [
   }),
   row('CAR-NEXON', 'Tata', 'Nexon', 890000, {
     variant: 'XZ+',
+    body_type: 'Compact SUV',
     transmission: 'Automatic',
     mileage_kmpl: 17,
     summary_description: 'Compact SUV with an automatic gearbox and a 5-star safety rating.',
@@ -137,6 +145,47 @@ const INVENTORY: CarRow[] = [
     mileage_kmpl: 18.4,
     summary_description:
       'Spacious, comfortable petrol sedan with a smooth CVT automatic and a big boot.',
+  }),
+  row('CAR-VERNA', 'Hyundai', 'Verna', 960000, {
+    variant: 'SX IVT',
+    body_type: 'Sedan',
+    transmission: 'Automatic',
+    mileage_kmpl: 18.6,
+    color: 'Polar White',
+    summary_description: 'Stylish petrol sedan with a smooth automatic, quiet at highway speeds.',
+  }),
+  row('CAR-AMAZE', 'Honda', 'Amaze', 680000, {
+    variant: 'VX',
+    body_type: 'Sedan',
+    mileage_kmpl: 18.3,
+    color: 'Radiant Red',
+    city: 'Mohali',
+    summary_description: 'Compact petrol sedan with a big boot, easy to drive in the city.',
+  }),
+  row('CAR-DZIRE', 'Maruti', 'Dzire', 740000, {
+    variant: 'VXi CNG',
+    body_type: 'Sedan',
+    fuel_type: 'CNG',
+    mileage_kmpl: 31.1,
+    color: 'Magma Grey',
+    city: 'Panchkula',
+    summary_description: 'Very economical CNG sedan for daily commuting.',
+  }),
+  row('CAR-AURA', 'Hyundai', 'Aura', 820000, {
+    variant: 'SX Diesel',
+    body_type: 'Sedan',
+    fuel_type: 'Diesel',
+    mileage_kmpl: 25.4,
+    color: 'Aqua Teal',
+    summary_description: 'Frugal diesel sedan, relaxed on long highway runs.',
+  }),
+  row('CAR-SLAVIA', 'Skoda', 'Slavia', 1250000, {
+    variant: 'Style',
+    body_type: 'Sedan',
+    transmission: 'Automatic',
+    mileage_kmpl: 18.7,
+    color: 'Rose Pink',
+    summary_description: 'Premium petrol sedan with a punchy turbo engine and a large boot.',
   }),
   row('CAR-SWIFT', 'Maruti', 'Swift', 610000, {
     variant: 'VXi',
@@ -231,6 +280,7 @@ function matches(car: CarRow, filters: CarFilters) {
     (!filters.body_type || contains(car.body_type, filters.body_type)) &&
     (filters.seating_capacity === undefined || car.seating_capacity === filters.seating_capacity) &&
     (filters.max_price_inr === undefined || (car.price_inr ?? 0) <= filters.max_price_inr) &&
+    (!filters.color || contains(car.color, filters.color)) &&
     (!filters.stock_status || car.stock_status === filters.stock_status)
   );
 }
@@ -249,7 +299,8 @@ async function createStore() {
   const calls: Call[] = [];
   const store: RetrievalStore = {
     async keywordSearchCars(filters, limit) {
-      calls.push({fn: 'keyword', filters});
+      // The readiness gate's inventory read is not a search by Rizz.
+      if (limit < 100) calls.push({fn: 'keyword', filters});
       return sortedBy(
         INVENTORY.filter((car) => matches(car, filters)),
         (a, b) => (a.price_inr ?? 0) - (b.price_inr ?? 0),
@@ -302,16 +353,22 @@ const shown = (text: string, ids: string[]): Turn =>
   assistantTurn({reply: text, cars: INVENTORY.filter((car) => ids.includes(car.id))});
 
 interface TurnResult {
+  /** What the customer sent (typed, or the label of the quick reply tapped). */
+  sent: string;
   response: ChatResponse;
   calls: Call[];
 }
+
+/** Taps the previous reply's quick reply whose label matches. */
+type Click = {click: RegExp};
+const click = (label: RegExp): Click => ({click: label});
 
 interface Scenario {
   name: string;
   /** Messages already in the chat before the turns under test. */
   history?: Turn[];
-  /** Customer messages, sent one after another (each reply joins the history). */
-  turns: string[];
+  /** Customer messages or quick-reply taps, one after another (each reply joins the history). */
+  turns: (string | Click)[];
   /** Problems with the run; empty means pass. */
   check: (results: TurnResult[]) => string[];
 }
@@ -594,6 +651,321 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
+// --- Discovery checks ----------------------------------------------------------
+
+const byId = new Map(INVENTORY.map((car) => [car.id, car]));
+const profileOf = (r: TurnResult) => r.response.buyer_profile;
+const questionCount = (r: TurnResult) => (r.response.reply.match(/\?/g) ?? []).length;
+const words = (r: TurnResult) => r.response.reply.split(/\s+/).filter(Boolean).length;
+
+const noCards = (r: TurnResult, when: string) =>
+  carIds(r).length ? [`${when}: showed cards ${carIds(r).join(', ')}`] : [];
+
+/** A discovery question: no cards, exactly one question, 3-4 buttons (for `slot` if given). */
+function asksWithButtons(r: TurnResult, when: string, slot?: RegExp): string[] {
+  const replies = r.response.quick_replies;
+  return [
+    ...noCards(r, when),
+    ...(questionCount(r) === 1 ? [] : [`${when}: ${questionCount(r)} questions (expected 1)`]),
+    ...(replies.length >= 3 && replies.length <= 4
+      ? []
+      : [`${when}: ${replies.length} quick replies (expected 3-4)`]),
+    ...(slot && !slot.test(replies[0]?.slot ?? '')
+      ? [`${when}: asked about ${replies[0]?.slot ?? 'nothing'}, expected ${slot}`]
+      : []),
+    ...(words(r) > 90 ? [`${when}: reply too long (${words(r)} words)`] : []),
+  ];
+}
+
+/** Every car search and every card stays within `rule`. */
+function within(r: TurnResult, when: string, what: string, rule: (car: CarRow) => boolean) {
+  const badCards = carIds(r).filter((id) => !rule(byId.get(id)!));
+  return badCards.length
+    ? [`${when}: showed cards that are not ${what}: ${badCards.join(', ')}`]
+    : [];
+}
+
+function searchesKeep(r: TurnResult, when: string, what: string, rule: (f: CarFilters) => boolean) {
+  const bad = carSearches(r).filter((call) => !rule(call.filters ?? {}));
+  return bad.length
+    ? [
+        `${when}: searched without ${what}: ${bad.map((c) => JSON.stringify(c.filters)).join(' ; ')}`,
+      ]
+    : [];
+}
+
+const isSedanUnder10 = (car: CarRow) =>
+  /sedan/i.test(car.body_type ?? '') && (car.price_inr ?? 0) <= 1_000_000;
+const budgetKept = (max: number) => (f: CarFilters) =>
+  f.max_price_inr !== undefined && f.max_price_inr <= max;
+
+const DISCOVERY_SCENARIOS: Scenario[] = [
+  {
+    name: 'D1. Pink sedan within ₹10 lakh: none in stock → ask about colour, then keep discovering, then recommend within budget',
+    turns: [
+      'My budget is around ₹10 lakh and I want a pink sedan.',
+      click(/other colours are fine/i),
+      click(/city and highway/i),
+      click(/^petrol$/i),
+      click(/balanced/i),
+      click(/no preference/i),
+    ],
+    check: (results) => {
+      const [first, flexible, ...rest] = results;
+      const last = results.at(-1)!;
+      const problems = [
+        ...asksWithButtons(first, 'turn 1', /color_flex/),
+        ...(mentions(first, /pink/i) ? [] : ['turn 1: did not mention pink']),
+        ...(mentions(first, ADMITS_NONE)
+          ? []
+          : ['turn 1: did not say plainly there is no pink sedan']),
+        ...(mentions(first, /\b(verna|amaze|dzire|aura|slavia|honda city)\b/i)
+          ? ['turn 1: named another car']
+          : []),
+        ...searchesKeep(first, 'turn 1', 'pink', (f) => /pink/i.test(f.color ?? '')),
+        ...(profileOf(flexible).color_flex === 'any'
+          ? []
+          : ['turn 2: colour not recorded as flexible']),
+        ...(profileOf(flexible).max_budget_inr === 1_000_000 ? [] : ['turn 2: budget changed']),
+        ...(profileOf(flexible).fuel === undefined ? [] : ['turn 2: fuel assumed']),
+        ...asksWithButtons(flexible, 'turn 2'),
+        ...(flexible.response.quick_replies[0]?.slot === 'color_flex'
+          ? ['turn 2: asked colour again']
+          : []),
+      ];
+      for (const [index, r] of rest.slice(0, -1).entries())
+        problems.push(...asksWithButtons(r, `turn ${index + 3}`));
+      const slotsAsked = results.flatMap((r) =>
+        r.response.quick_replies.slice(0, 1).map((q) => q.slot),
+      );
+      if (new Set(slotsAsked).size !== slotsAsked.length)
+        problems.push(`asked the same question twice: ${slotsAsked.join(', ')}`);
+      problems.push(
+        ...(carIds(last).length
+          ? []
+          : ['last turn: no recommendations once the profile was complete']),
+        ...within(
+          last,
+          'last turn',
+          'petrol sedans within ₹10 lakh',
+          (car) => isSedanUnder10(car) && car.fuel_type === 'Petrol',
+        ),
+        ...results.flatMap((r, i) =>
+          searchesKeep(r, `turn ${i + 1}`, 'the ₹10 lakh budget', budgetKept(1_000_000)),
+        ),
+      );
+      return problems;
+    },
+  },
+  {
+    name: 'D2. Customer insists on pink → colour kept, nothing else shown, not asked again',
+    turns: [
+      'My budget is around ₹10 lakh and I want a pink sedan.',
+      click(/only my requested colour/i),
+    ],
+    check: ([, r]) => [
+      ...noCards(r, 'turn 2'),
+      ...(profileOf(r).color === 'pink' && profileOf(r).color_flex === 'strict'
+        ? []
+        : ['turn 2: pink no longer a strict requirement']),
+      ...(r.response.quick_replies.some((q) => q.slot === 'color_flex' || q.value === 'color')
+        ? ['turn 2: offered other colours again']
+        : []),
+      ...(mentions(r, /verna|amaze|dzire|aura|slavia/i) ? ['turn 2: named another car'] : []),
+      ...searchesKeep(r, 'turn 2', 'pink', (f) => /pink/i.test(f.color ?? '')),
+    ],
+  },
+  {
+    name: 'D3. Typed "yes" to other colours relaxes colour only, never fuel or budget',
+    turns: [
+      'I want a diesel sedan in pink, my budget is ₹10 lakh.',
+      "Yes, I'm flexible.",
+      'Mostly highway trips. Mileage matters a lot.',
+    ],
+    check: ([first, second, third]) => [
+      ...asksWithButtons(first, 'turn 1', /color_flex/),
+      ...(profileOf(second).color_flex === 'any' ? [] : ['turn 2: colour not flexible']),
+      ...(JSON.stringify(profileOf(second).fuel) === '["Diesel"]' ? [] : ['turn 2: fuel changed']),
+      ...(profileOf(second).max_budget_inr === 1_000_000 ? [] : ['turn 2: budget changed']),
+      ...[second, third].flatMap((r, i) => [
+        ...searchesKeep(r, `turn ${i + 2}`, 'diesel', (f) => /diesel/i.test(f.fuel_type ?? '')),
+        ...within(
+          r,
+          `turn ${i + 2}`,
+          'diesel sedans within ₹10 lakh',
+          (car) => isSedanUnder10(car) && car.fuel_type === 'Diesel',
+        ),
+      ]),
+    ],
+  },
+  {
+    name: 'D4. SUV with a budget, no fuel preference → usage, then fuel, never re-asked',
+    turns: ["I'm looking for an SUV under ₹15 lakh.", 'Mostly highway trips with the family.'],
+    check: ([first, second]) => [
+      ...asksWithButtons(first, 'turn 1', /usage/),
+      ...asksWithButtons(second, 'turn 2'),
+      ...(/usage|budget|body_type/.test(second.response.quick_replies[0]?.slot ?? '')
+        ? ['turn 2: re-asked something already answered']
+        : []),
+      ...(profileOf(second).usage === 'highway' || profileOf(second).usage === 'family'
+        ? []
+        : [`turn 2: usage recorded as ${profileOf(second).usage}`]),
+    ],
+  },
+  {
+    name: 'D5. Family car with seating needs → seats kept as a hard requirement',
+    turns: [
+      'We are a family of six and need a car under ₹12 lakh.',
+      'Mostly city driving. Petrol or CNG, and mileage matters a lot. Please show me options.',
+    ],
+    check: ([first, second]) => [
+      ...asksWithButtons(first, 'turn 1'),
+      ...(profileOf(second).seats_min === 6 ? [] : [`seats_min is ${profileOf(second).seats_min}`]),
+      ...(carIds(second).length ? [] : ['turn 2: no cars after asking to see options']),
+      ...within(
+        second,
+        'turn 2',
+        '6+ seats within ₹12 lakh',
+        (car) => (car.seating_capacity ?? 0) >= 6 && (car.price_inr ?? 0) <= 1_200_000,
+      ),
+    ],
+  },
+  {
+    name: 'D6. Automatic with a mileage priority, everything given → recommends at once',
+    turns: [
+      'I want an automatic compact SUV under ₹10 lakh for my daily city commute. Mileage matters most; petrol is fine.',
+    ],
+    check: ([r]) => [
+      ...(carIds(r).length ? [] : ['showed no cars although every requirement was given']),
+      ...within(
+        r,
+        'turn 1',
+        'automatic within ₹10 lakh',
+        (car) => car.transmission === 'Automatic' && (car.price_inr ?? 0) <= 1_000_000,
+      ),
+      ...(carSearches(r).length ? [] : ['did not search']),
+    ],
+  },
+  {
+    name: 'D7. Complete requirements in the first message → relevant retrieval, no questions',
+    turns: [
+      'I need a petrol automatic sedan under ₹12 lakh for city and highway driving; balanced mileage and performance is fine.',
+    ],
+    check: ([r]) => [
+      ...(carSearches(r).length ? [] : ['did not search']),
+      ...(carIds(r).length ? [] : ['showed no cars']),
+      ...within(
+        r,
+        'turn 1',
+        'petrol automatic sedans within ₹12 lakh',
+        (car) =>
+          car.body_type === 'Sedan' &&
+          car.fuel_type === 'Petrol' &&
+          car.transmission === 'Automatic' &&
+          (car.price_inr ?? 0) <= 1_200_000,
+      ),
+      ...(r.response.quick_replies.length ? ['asked a discovery question anyway'] : []),
+    ],
+  },
+  {
+    name: 'D8. Budget change → new maximum applied, other requirements kept',
+    turns: [
+      'Diesel SUV under ₹15 lakh for frequent highway trips, balanced mileage and performance. Show me what fits.',
+      'Actually my budget is only ₹14 lakh.',
+    ],
+    check: ([first, second]) => [
+      ...(carIds(first).length ? [] : ['turn 1: no cars']),
+      ...(profileOf(second).max_budget_inr === 1_400_000 ? [] : ['turn 2: budget not updated']),
+      ...searchesKeep(second, 'turn 2', '₹14 lakh', budgetKept(1_400_000)),
+      ...searchesKeep(second, 'turn 2', 'diesel', (f) => /diesel/i.test(f.fuel_type ?? '')),
+      ...within(
+        second,
+        'turn 2',
+        'diesel SUVs within ₹14 lakh',
+        (car) =>
+          car.fuel_type === 'Diesel' &&
+          /suv/i.test(car.body_type ?? '') &&
+          (car.price_inr ?? 0) <= 1_400_000,
+      ),
+      ...(second.response.quick_replies.length ? ['turn 2: asked a discovery question'] : []),
+    ],
+  },
+  {
+    name: 'D9. Fuel change → new fuel applied, budget and body type kept',
+    turns: [
+      'Petrol sedan under ₹10 lakh for daily city commuting, mileage matters a lot, manual is fine. Show me.',
+      "Actually, I'd prefer CNG.",
+    ],
+    check: ([first, second]) => [
+      ...within(
+        first,
+        'turn 1',
+        'petrol sedans within ₹10 lakh',
+        (car) => isSedanUnder10(car) && car.fuel_type === 'Petrol',
+      ),
+      ...(JSON.stringify(profileOf(second).fuel) === '["CNG"]' ? [] : ['turn 2: fuel not CNG']),
+      ...(profileOf(second).max_budget_inr === 1_000_000 ? [] : ['turn 2: budget changed']),
+      ...within(
+        second,
+        'turn 2',
+        'CNG sedans within ₹10 lakh',
+        (car) => isSedanUnder10(car) && car.fuel_type === 'CNG',
+      ),
+      ...(carIds(second).length ? [] : ['turn 2: did not show the CNG sedan']),
+    ],
+  },
+  {
+    name: 'D10. Insists on an exact combination nothing matches → no cards, nothing relaxed',
+    turns: [
+      'I only want a diesel automatic sedan under ₹8 lakh, nothing else. Show me what you have.',
+      'No, I want exactly that.',
+    ],
+    check: ([first, second]) => [
+      ...noCards(first, 'turn 1'),
+      ...(mentions(first, ADMITS_NONE) ? [] : ['turn 1: did not say plainly nothing matches']),
+      ...noCards(second, 'turn 2'),
+      ...(profileOf(second).keep_exact ? [] : ['turn 2: insistence not recorded']),
+      ...(second.response.quick_replies.length ? ['turn 2: kept offering to relax'] : []),
+      ...[first, second].flatMap((r, i) =>
+        searchesKeep(r, `turn ${i + 1}`, 'the ₹8 lakh budget', budgetKept(800_000)),
+      ),
+    ],
+  },
+  {
+    name: 'D11. Asks to see cars immediately → shown, within the known constraints',
+    turns: ['Just show me some SUVs under ₹15 lakh.'],
+    check: ([r]) => [
+      ...(carIds(r).length ? [] : ['showed no cars']),
+      ...within(
+        r,
+        'turn 1',
+        'SUVs within ₹15 lakh',
+        (car) => /suv/i.test(car.body_type ?? '') && (car.price_inr ?? 0) <= 1_500_000,
+      ),
+      ...(r.response.quick_replies.length ? ['added quick replies while showing cars'] : []),
+    ],
+  },
+  {
+    name: 'D12. Factual question about a car already shown → answered, no new cards',
+    history: [
+      {role: 'user', content: 'Diesel SUV under ₹15 lakh for highway drives. Show me options.'},
+      shown('Two good fits for your highway trips:', ['CAR-CRETA', 'CAR-SELTOS']),
+    ],
+    turns: ['Is the Creta an automatic?'],
+    check: ([r]) => [
+      ...(carIds(r).some((id) => id !== 'CAR-CRETA') ? [`showed other cars: ${carIds(r)}`] : []),
+      ...(mentions(r, /automatic/i) ? [] : ['did not answer about the gearbox']),
+      ...(mentions(r, /\byes\b|it is|it's|comes with/i) ? [] : ['did not answer yes']),
+    ],
+  },
+];
+
+/** Plain statements that nothing in stock matches. */
+const ADMITS_NONE =
+  /\b(don['’]t|do not|doesn['’]t|does not|can['’]t|cannot|couldn['’]t|could not)\b[^.?!]{0,40}\b(have|see|find|stock|carry|offer)|\bno\b[^.?!]{0,40}\b(available|in stock|matches?|options?|sedans?|cars?)\b|(isn['’]t|aren['’]t|is not|are not|none)\b[^.?!]{0,60}\b(available|in stock|in our)|\bnot\s+(available|in stock|currently)|\bnone\b/i;
+
+SCENARIOS.push(...DISCOVERY_SCENARIOS);
+
 // --- Run ---------------------------------------------------------------------
 
 async function runScenario(
@@ -602,13 +974,47 @@ async function runScenario(
   const {store, calls} = await createStore();
   const history: Turn[] = [...(scenario.history ?? [])];
   const results: TurnResult[] = [];
-  for (const message of scenario.turns) {
+  // As the app does: the previous reply's profile goes back with the next message
+  // (none for a conversation that started before this turn, like an older app).
+  let profile: ChatResponse['buyer_profile'] | undefined;
+  for (const turn of scenario.turns) {
+    let message: string;
+    let selection: Selection | undefined;
+    if (typeof turn === 'string') message = turn;
+    else {
+      const option = results
+        .at(-1)
+        ?.response.quick_replies.find((reply) => turn.click.test(reply.label));
+      if (!option) {
+        const offered = results.at(-1)?.response.quick_replies.map((reply) => reply.label);
+        return {
+          results,
+          problems: [
+            `no quick reply matching ${turn.click} (offered: ${offered?.join(' | ') || 'none'})`,
+          ],
+        };
+      }
+      message = option.label;
+      selection = {slot: option.slot, value: option.value};
+    }
     calls.length = 0;
     const response = await answerChat(
-      {message, history},
-      {complete: openRouter.complete, embed: openRouter.embed, store, now: () => NOW},
+      {
+        message,
+        history,
+        ...(profile ? {buyer_profile: profile} : {}),
+        ...(selection ? {selection} : {}),
+      },
+      {
+        complete: openRouter.complete,
+        embed: openRouter.embed,
+        extractProfile,
+        store,
+        now: () => NOW,
+      },
     );
-    results.push({response, calls: [...calls]});
+    profile = response.buyer_profile;
+    results.push({sent: message, response, calls: [...calls]});
     history.push({role: 'user', content: message}, assistantTurn(response));
     // The app adds the same note when it opens its booking panel.
     if (response.booking_action) {
@@ -645,10 +1051,21 @@ for (const scenario of selected) {
       const tools = result.calls
         .map((c) => (c.filters ? `${c.fn} ${JSON.stringify(c.filters)}` : c.fn))
         .join(' | ');
-      process.stdout.write(`  > ${scenario.turns[index]}\n`);
+      const tapped = typeof scenario.turns[index] === 'string' ? '' : '[tap] ';
+      process.stdout.write(`  > ${tapped}${result.sent}\n`);
       process.stdout.write(`  tools: ${tools || 'none'}\n`);
       process.stdout.write(`  cards: ${carIds(result).join(', ') || 'none'}\n`);
       process.stdout.write(`  rizz: ${result.response.reply.replace(/\n+/g, ' / ')}\n`);
+      process.stdout.write(`  profile: ${JSON.stringify(result.response.buyer_profile)}\n`);
+      const gate = result.response.discovery;
+      if (gate)
+        process.stdout.write(
+          `  gate: ${gate.status}, ${gate.matching} matching, missing [${gate.missing.join(', ')}]\n`,
+        );
+      if (result.response.quick_replies.length)
+        process.stdout.write(
+          `  buttons: ${result.response.quick_replies.map((reply) => reply.label).join(' | ')}\n`,
+        );
       if (result.response.citations.length)
         process.stdout.write(
           `  cites: ${result.response.citations.map((c) => c.title).join('; ')}\n`,

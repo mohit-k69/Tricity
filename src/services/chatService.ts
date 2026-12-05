@@ -6,9 +6,12 @@ import {
   type BookingIntent,
   type ChatCitation,
   type ChatMessage,
+  type BuyerProfile,
   type ChatReply,
   type ChatReplySections,
+  type ChatSendOptions,
   type ChatTurn,
+  type QuickReply,
 } from '../types/chat.ts';
 
 /** How many earlier messages go with each question (the newest ones). */
@@ -102,14 +105,35 @@ export function recentHistory(
  * Request body. `message` + `history` is the contract; `messages` repeats the
  * same conversation in the common chat-completions shape for compatibility.
  */
-export function buildChatBody(message: string, history: readonly ChatTurn[]) {
+export function buildChatBody(
+  message: string,
+  history: readonly ChatTurn[],
+  {buyerProfile, selection}: ChatSendOptions = {},
+) {
   const recent = recentHistory(history);
   const question = message.trim();
   return {
     message: question,
     history: recent,
     messages: [...recent, {role: 'user', content: question}],
+    ...(buyerProfile ? {buyer_profile: buyerProfile} : {}),
+    ...(selection ? {selection: {slot: selection.slot, value: selection.value}} : {}),
   };
+}
+
+/** At most four well-formed answer buttons, without repeats. */
+export function toQuickReplies(raw: unknown): QuickReply[] {
+  if (!Array.isArray(raw)) return [];
+  const replies: QuickReply[] = [];
+  for (const item of raw) {
+    if (!isObject(item)) continue;
+    const label = firstString(item, ['label', 'text']);
+    const slot = firstString(item, ['slot']);
+    const value = firstString(item, ['value']);
+    if (!label || !slot || !value || replies.some((reply) => reply.label === label)) continue;
+    replies.push({label: label.slice(0, 60), slot, value});
+  }
+  return replies.slice(0, 4);
 }
 
 const FUEL_TYPES: readonly FuelType[] = ['CNG', 'Diesel', 'EV', 'Hybrid', 'Petrol'];
@@ -235,6 +259,8 @@ export function parseChatResponse(body: unknown): ChatReplySections & {
   citations: ChatCitation[];
   cars: Car[];
   bookingIntent?: BookingIntent;
+  quickReplies?: QuickReply[];
+  buyerProfile?: BuyerProfile;
 } {
   if (typeof body === 'string') return {text: body.trim(), citations: [], cars: []};
   if (!isObject(body)) return {text: '', citations: [], cars: []};
@@ -291,7 +317,15 @@ export function parseChatResponse(body: unknown): ChatReplySections & {
   }
 
   const bookingIntent = toBookingIntent(source.booking_action);
-  return {...sections, citations, cars, ...(bookingIntent ? {bookingIntent} : {})};
+  const quickReplies = toQuickReplies(source.quick_replies);
+  return {
+    ...sections,
+    citations,
+    cars,
+    ...(bookingIntent ? {bookingIntent} : {}),
+    ...(quickReplies.length ? {quickReplies} : {}),
+    ...(isObject(source.buyer_profile) ? {buyerProfile: source.buyer_profile} : {}),
+  };
 }
 
 /** Opener when the backend sent cars but no words. */
@@ -360,7 +394,11 @@ export function createChatService({
   timeoutMs = CHAT_TIMEOUT_MS,
 }: ChatServiceOptions) {
   return {
-    async sendMessage(message: string, history: readonly ChatTurn[]): Promise<ChatReply> {
+    async sendMessage(
+      message: string,
+      history: readonly ChatTurn[],
+      options: ChatSendOptions = {},
+    ): Promise<ChatReply> {
       const accessToken = await getAccessToken().catch(() => null);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -370,7 +408,7 @@ export function createChatService({
         response = await fetchImpl(endpoint, {
           method: 'POST',
           headers: chatHeaders(publishableKey, accessToken),
-          body: JSON.stringify(buildChatBody(message, history)),
+          body: JSON.stringify(buildChatBody(message, history, options)),
           signal: controller.signal,
         });
       } catch {

@@ -1,18 +1,21 @@
 import {useLayoutEffect, useRef} from 'react';
 import type {ChatMessage} from '../../hooks/useRizzChat';
 import type {Car} from '../../types/car';
+import type {QuickReplySelection} from '../../types/chat';
 import {activeBookingPanelId} from '../../utils/chatBooking';
 import {AssistantMessage} from './AssistantMessage';
 import {ChatBookingPanel} from './ChatBookingPanel';
 import {ChatComposer} from './ChatComposer';
 import {ChatEmptyState} from './ChatEmptyState';
 import {ChatErrorMessage} from './ChatErrorMessage';
+import {QuickReplies} from './QuickReplies';
 import {TypingIndicator} from './TypingIndicator';
 
 interface RizzAiScreenProps {
   messages: readonly ChatMessage[];
   isReplying: boolean;
-  onSendMessage: (text: string) => void;
+  /** A typed message, or a tapped quick reply with its selection. */
+  onSendMessage: (text: string, selection?: QuickReplySelection) => void;
   /** Asks a failed question again (by the error message's id). */
   onRetry: (errorId: string) => void;
   /** Car cards' Book Test Drive (guests are signed in inside the chat first). */
@@ -42,6 +45,10 @@ export function RizzAiScreen({
     (message) => message.role !== 'booking' || message.id === activePanelId,
   );
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Answer buttons belong to the newest reply only, and go once anything follows it.
+  const newest = shown.at(-1);
+  const quickReplies =
+    !isReplying && newest?.role === 'assistant' ? (newest.quickReplies ?? []) : [];
 
   // Keep the newest message in view as the conversation grows.
   useLayoutEffect(() => {
@@ -76,14 +83,19 @@ export function RizzAiScreen({
                 ) : message.role === 'user' ? (
                   <UserBubble text={message.text} />
                 ) : message.role === 'assistant' ? (
-                  <AssistantMessage
-                    text={message.text}
-                    intro={message.intro}
-                    followUp={message.followUp}
-                    cars={message.cars}
-                    citations={message.citations}
-                    onBookTestDrive={onBookTestDrive}
-                  />
+                  <>
+                    <AssistantMessage
+                      text={message.text}
+                      intro={message.intro}
+                      followUp={message.followUp}
+                      cars={message.cars}
+                      citations={message.citations}
+                      onBookTestDrive={onBookTestDrive}
+                    />
+                    {message.id === newest?.id && quickReplies.length > 0 ? (
+                      <QuickReplies replies={quickReplies} onPick={onSendMessage} />
+                    ) : null}
+                  </>
                 ) : (
                   <ChatErrorMessage
                     text={message.text}

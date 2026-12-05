@@ -5,7 +5,32 @@
  * reply, citations); car ids and citations are checked against what the
  * tools actually returned, so the model can't show a car or policy it made up.
  */
-import type {Complete, LlmMessage, ToolCall} from './openrouter.ts';
+import {
+  applySelection,
+  describeConstraints,
+  discoveryNote,
+  evaluateDiscovery,
+  extractionMessages,
+  meetsHard,
+  mergeProfileUpdate,
+  parseProfileUpdate,
+  PROFILE_TOOL,
+  profileFilters,
+  readSelection,
+  recordQuestion,
+  sanitizeProfile,
+  WANTS_CARS_NOW,
+  withQuestion,
+  type BuyerProfile,
+  type Discovery,
+  type DiscoveryStatus,
+  type ExtractionInput,
+  type ProfileUpdate,
+  type QuickReply,
+  type Selection,
+  type Slot,
+} from './discovery.ts';
+import type {Complete, LlmMessage, ToolCall, ToolChoice} from './openrouter.ts';
 import {SYSTEM_PROMPT} from './prompt.ts';
 import {RateLimitError, type RateLimitVerdict} from './rateLimit.ts';
 import {
@@ -14,9 +39,12 @@ import {
   ROUTER_TOOLS,
   searchCars,
   searchPolicies,
+  type CarFilters,
   type CarRow,
+  type CarSearchArgs,
   type Embed,
   type PolicyRow,
+  type PreparedCarSearch,
   type RetrievalStore,
 } from './router.ts';
 
@@ -27,6 +55,10 @@ export const MAX_HISTORY_TURNS = 16;
 export const MAX_TOOL_ROUNDS = 3;
 const MAX_CARS_SHOWN = 4;
 const SNIPPET_CHARS = 240;
+/** Available cars read once per discovery turn (production has about 50). */
+export const INVENTORY_LIMIT = 200;
+/** Rows fetched before a search's results are checked against the customer's requirements. */
+const CONSTRAINED_FETCH_LIMIT = 40;
 
 export class BadRequestError extends Error {}
 
@@ -43,6 +75,12 @@ export interface ChatDeps {
   log?: (event: Record<string, unknown>) => void;
   /** The current time (tests pass a fixed one). */
   now?: () => Date;
+  /**
+   * Reads what a free-text message says about the car the customer wants
+   * (see createProfileExtractor). Without it, only quick-reply selections
+   * and the profile the app sent back are used.
+   */
+  extractProfile?: (input: ExtractionInput) => Promise<ProfileUpdate | null>;
 }
 
 export const BOOKING_ACTION_TYPES = ['view', 'book', 'reschedule', 'cancel'] as const;
@@ -78,6 +116,15 @@ export interface RouterTrace {
   error?: true;
 }
 
+/** The readiness gate's decision for this turn (for the app and for debugging). */
+export interface DiscoveryTrace {
+  status: DiscoveryStatus;
+  ready: boolean;
+  matching: number;
+  missing: Slot[];
+  next_question: Slot | null;
+}
+
 export interface ChatResponse {
   lead_text: string;
   follow_up: string;
@@ -86,6 +133,12 @@ export interface ChatResponse {
   citations: ChatCitation[];
   /** Set when the customer wants to view, book, reschedule or cancel a test drive. */
   booking_action: BookingAction | null;
+  /** Answer buttons for the question this reply asks ([] when it asks none). */
+  quick_replies: QuickReply[];
+  /** What is known about the car the customer wants; the app sends it back next turn. */
+  buyer_profile: BuyerProfile;
+  /** Null when the customer isn't shopping for a car. */
+  discovery: DiscoveryTrace | null;
   router: RouterTrace[];
 }
 
@@ -94,8 +147,18 @@ const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-/** `{message, history}` from the app, size-limited. */
-export function readChatRequest(body: unknown): {message: string; history: LlmMessage[]} {
+export interface ChatRequest {
+  message: string;
+  history: {role: 'user' | 'assistant'; content: string}[];
+  /** The previous reply's buyer_profile (empty for a new conversation or an older app). */
+  profile: BuyerProfile;
+  hadProfile: boolean;
+  /** A quick reply the customer tapped (its label is `message`). */
+  selection?: Selection;
+}
+
+/** `{message, history, buyer_profile?, selection?}` from the app, size-limited. */
+export function readChatRequest(body: unknown): ChatRequest {
   if (!isObject(body)) throw new BadRequestError('Expected a JSON object');
   const message = text(body.message).slice(0, MAX_MESSAGE_CHARS);
   if (!message) throw new BadRequestError('`message` is required');
@@ -109,8 +172,69 @@ export function readChatRequest(body: unknown): {message: string; history: LlmMe
     )
     .slice(-MAX_HISTORY_TURNS)
     .map((turn) => ({role: turn.role, content: text(turn.content).slice(0, MAX_MESSAGE_CHARS)}));
-  return {message, history};
+  const selection = readSelection(body.selection);
+  return {
+    message,
+    history,
+    profile: sanitizeProfile(body.buyer_profile),
+    hadProfile: isObject(body.buyer_profile),
+    ...(selection ? {selection} : {}),
+  };
 }
+
+/**
+ * `update_buyer_profile` as a forced tool call with a short prompt of its
+ * own: a small, separate request that reads the customer's newest message.
+ */
+export function createProfileExtractor(complete: Complete) {
+  return async (input: ExtractionInput): Promise<ProfileUpdate | null> => {
+    const toolChoice: ToolChoice = {type: 'function', function: {name: 'update_buyer_profile'}};
+    const result = await complete({
+      messages: extractionMessages(input),
+      tools: [PROFILE_TOOL],
+      toolChoice,
+      maxTokens: 600,
+    });
+    const call = result.toolCalls.find((item) => item.function?.name === 'update_buyer_profile');
+    if (!call) return null;
+    const raw = call.function.arguments;
+    let args: unknown = raw;
+    if (typeof raw === 'string') {
+      try {
+        args = JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+    return isObject(args) ? parseProfileUpdate(args) : null;
+  };
+}
+
+/** The profile without the bookkeeping, to tell whether the customer changed anything. */
+const needs = ({asked: _asked, last_question: _last, ...rest}: BuyerProfile) =>
+  JSON.stringify(rest);
+
+/**
+ * Browsing searches carry the customer's hard requirements (the profile
+ * wins over the model's filters) and only cars that meet them come back.
+ * A search for a specific model is left as it is: the customer asked about
+ * that car.
+ */
+function constrainSearch(profile: BuyerProfile) {
+  return (args: CarSearchArgs): PreparedCarSearch => {
+    if (!profile.shopping || args.filters.model) return {args};
+    const filters = profileFilters(args.filters, profile) as CarFilters;
+    if (!filters.stock_status) filters.stock_status = 'available';
+    return {
+      args: {...args, filters},
+      keep: (car) => meetsHard(profile, car),
+      fetchLimit: CONSTRAINED_FETCH_LIMIT,
+      enforced: describeConstraints(profile),
+    };
+  };
+}
+
+const NO_DISCOVERY_QUESTION_INTENTS = new Set(['booking', 'off_topic']);
 
 /** The model's final JSON (tolerates code fences and stray prose around it). */
 export function parseModelAnswer(content: string | null): {
@@ -270,26 +394,92 @@ const FALLBACK_REPLY =
   "Sorry, I couldn't put an answer together just now. Could you ask that again?";
 
 export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatResponse> {
-  const {message, history} = readChatRequest(body);
+  const request = readChatRequest(body);
+  const {message, history, selection} = request;
   const verdict = await deps.checkRateLimit?.();
   if (verdict && !verdict.allowed) throw new RateLimitError(verdict.retryAfterSeconds);
   const now = deps.now?.() ?? new Date();
+
+  // 1. The buyer profile: a tapped quick reply is applied as it is; free text is read by the model.
+  const before = request.profile;
+  let profile = selection ? applySelection(before, selection) : before;
+  let update: ProfileUpdate | null = null;
+  if (!selection && deps.extractProfile) {
+    try {
+      update = await deps.extractProfile({
+        profile,
+        hadProfile: request.hadProfile,
+        history,
+        message,
+      });
+    } catch (error) {
+      deps.log?.({profile_error: error instanceof Error ? error.message : String(error)});
+    }
+  }
+  if (update) {
+    // A hard requirement changes only if the customer's own words are about it.
+    const guardText = request.hadProfile
+      ? message
+      : [
+          ...history.filter((turn) => turn.role === 'user').map((turn) => turn.content),
+          message,
+        ].join('\n');
+    const merged = mergeProfileUpdate(profile, update, {
+      guardText,
+      lastQuestion: before.last_question,
+    });
+    profile = merged.profile;
+    if (merged.ignored.length) deps.log?.({profile_change_ignored: merged.ignored});
+  }
+  const intent = selection ? 'shopping' : update?.intent;
+  const wantsNow = !selection && (update?.wants_cars_now === true || WANTS_CARS_NOW.test(message));
+
+  // 2. The readiness gate, from the profile and the cars in stock.
+  let discovery: Discovery | null = null;
+  if (profile.shopping) {
+    try {
+      const inventory = await deps.store.keywordSearchCars(
+        {stock_status: 'available'},
+        INVENTORY_LIMIT,
+      );
+      discovery = evaluateDiscovery(profile, inventory, {wantsNow});
+    } catch (error) {
+      deps.log?.({inventory_error: error instanceof Error ? error.message : String(error)});
+    }
+  }
+  const askNext = Boolean(discovery?.next) && !NO_DISCOVERY_QUESTION_INTENTS.has(intent ?? '');
+  deps.log?.({
+    discovery: discovery?.status ?? 'off',
+    intent,
+    missing: discovery?.missing,
+    next: askNext ? discovery?.next?.slot : undefined,
+  });
+
   const messages: LlmMessage[] = [
     {role: 'system', content: SYSTEM_PROMPT},
     {role: 'system', content: todayNote(now)},
     ...history,
     {role: 'user', content: message},
+    ...(discovery
+      ? [{role: 'system' as const, content: discoveryNote(profile, discovery, {askNext})}]
+      : []),
   ];
   const carsSeen = new Map<string, CarRow>();
+  /** Cars from a search for a specific model (the customer asked about that car). */
+  const lookedUp = new Set<string>();
   const policiesSeen: PolicyRow[] = [];
   const router: RouterTrace[] = [];
+  const prepare = constrainSearch(profile);
 
   const runTool = async (call: ToolCall): Promise<Json> => {
     const name = call.function?.name;
     try {
       if (name === 'search_cars') {
-        const result = await searchCars(call.function.arguments, deps);
-        for (const car of result.cars) carsSeen.set(String(car.id), car);
+        const result = await searchCars(call.function.arguments, deps, prepare);
+        for (const car of result.cars) {
+          carsSeen.set(String(car.id), car);
+          if (result.filters.model) lookedUp.add(String(car.id));
+        }
         router.push({
           tool: name,
           mode: result.mode,
@@ -319,11 +509,22 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
     }
   };
 
+  // Once the needs are understood, a turn that changed them (or asked for cars) always searches.
+  const mustSearch =
+    discovery?.ready === true &&
+    (intent === 'shopping' || wantsNow) &&
+    (wantsNow || needs(profile) !== needs(before));
   let content: string | null = null;
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
     // After the last tool round the model must answer from what it has.
     const canUseTools = round < MAX_TOOL_ROUNDS;
-    const result = await deps.complete({messages, tools: canUseTools ? ROUTER_TOOLS : undefined});
+    const result = await deps.complete({
+      messages,
+      tools: canUseTools ? ROUTER_TOOLS : undefined,
+      ...(canUseTools && round === 0 && mustSearch
+        ? {toolChoice: {type: 'function', function: {name: 'search_cars'}} as ToolChoice}
+        : {}),
+    });
     if (result.toolCalls.length === 0 || !canUseTools) {
       content = result.content;
       break;
@@ -344,16 +545,35 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
   const carIds = [
     ...new Set([...(bookingAction?.car_id ? [bookingAction.car_id] : []), ...answer.carIds]),
   ];
+  // The gate decides whether there are cards at all: while needs are still being
+  // understood, only the car the customer asked to book. Cards always meet the
+  // customer's hard requirements, unless the customer asked about that model.
+  const showCars = !discovery || discovery.ready;
   const cars = carIds
     .flatMap((id) => (carsSeen.has(id) ? [carsSeen.get(id)!] : []))
+    .filter((car) =>
+      showCars
+        ? !profile.shopping || lookedUp.has(String(car.id)) || meetsHard(profile, car)
+        : String(car.id) === bookingAction?.car_id,
+    )
     .slice(0, MAX_CARS_SHOWN);
+  if (cars.length < carIds.filter((id) => carsSeen.has(id)).length) {
+    deps.log?.({cards_withheld: carIds.length - cars.length, gate: discovery?.status});
+  }
   const citations = resolveCitations(answer.citations, policiesSeen);
 
-  const lead = answer.lead_text;
-  const followUp = answer.follow_up;
+  let lead = answer.lead_text;
+  let followUp = answer.follow_up;
+  // The quick replies answer the question this reply asks: make sure it ends with it.
+  const next = askNext && !cars.length ? discovery?.next : undefined;
+  if (next) {
+    lead = withQuestion([lead, followUp].filter(Boolean).join('\n\n') || answer.reply, next);
+    followUp = '';
+  }
   const reply =
     (lead || followUp ? [lead, followUp].filter(Boolean).join('\n\n') : answer.reply) ||
     (cars.length ? '' : FALLBACK_REPLY);
+  profile = recordQuestion(profile, next?.slot);
   return {
     lead_text: lead,
     follow_up: followUp,
@@ -361,6 +581,17 @@ export async function answerChat(body: unknown, deps: ChatDeps): Promise<ChatRes
     cars,
     citations,
     booking_action: bookingAction,
+    quick_replies: next?.options ?? [],
+    buyer_profile: profile,
+    discovery: discovery
+      ? {
+          status: discovery.status,
+          ready: discovery.ready,
+          matching: discovery.matching,
+          missing: discovery.missing,
+          next_question: next?.slot ?? null,
+        }
+      : null,
     router,
   };
 }

@@ -5,9 +5,12 @@ import type {Car} from '../types/car';
 import type {
   BookingIntent,
   BookingPanelStatus,
+  BuyerProfile,
   ChatMessage,
   ChatReply,
+  ChatSendOptions,
   ChatTurn,
+  QuickReplySelection,
 } from '../types/chat';
 import {userMessage} from '../types/errors';
 import {withBookingPanel} from '../utils/chatBooking';
@@ -18,7 +21,11 @@ export type {ChatMessage};
 let messageCounter = 0;
 const nextMessageId = () => `msg-${Date.now()}-${(messageCounter += 1)}`;
 
-type SendReply = (message: string, history: readonly ChatTurn[]) => Promise<ChatReply>;
+type SendReply = (
+  message: string,
+  history: readonly ChatTurn[],
+  options?: ChatSendOptions,
+) => Promise<ChatReply>;
 
 /**
  * Chat state for the Rizz AI tab. Kept in App so the conversation survives
@@ -30,13 +37,19 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
   // Read inside callbacks so a send never works from a stale conversation.
   const messagesRef = useLatestRef(messages);
   const isReplyingRef = useRef(false);
+  // What Rizz has learned about the car the customer wants; sent back with each message.
+  const buyerProfileRef = useRef<BuyerProfile | undefined>(undefined);
 
   const ask = useCallback(
-    async (question: string, history: ChatTurn[]) => {
+    async (question: string, history: ChatTurn[], selection?: QuickReplySelection) => {
       isReplyingRef.current = true;
       setIsReplying(true);
       try {
-        const reply = await sendReply(question, history);
+        const reply = await sendReply(question, history, {
+          ...(buyerProfileRef.current ? {buyerProfile: buyerProfileRef.current} : {}),
+          ...(selection ? {selection} : {}),
+        });
+        if (reply.buyerProfile) buyerProfileRef.current = reply.buyerProfile;
         setMessages((current) => {
           const next: ChatMessage[] = reply.text
             ? [
@@ -48,6 +61,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
                   ...(reply.intro ? {intro: reply.intro, followUp: reply.followUp ?? ''} : {}),
                   cars: reply.cars,
                   citations: reply.citations,
+                  ...(reply.quickReplies?.length ? {quickReplies: reply.quickReplies} : {}),
                 },
               ]
             : current;
@@ -57,7 +71,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
         const text = userMessage(caught, "Couldn't reach Rizz AI. Please try again.");
         setMessages((current) => [
           ...current,
-          {id: nextMessageId(), role: 'error', text, question},
+          {id: nextMessageId(), role: 'error', text, question, ...(selection ? {selection} : {})},
         ]);
       } finally {
         isReplyingRef.current = false;
@@ -67,14 +81,19 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
     [sendReply],
   );
 
+  /**
+   * Sends a typed message, or a tapped quick reply (its label as the message
+   * plus the canonical selection). Either way it joins the conversation and
+   * its history like any other message.
+   */
   const sendMessage = useCallback(
-    (rawText: string) => {
+    (rawText: string, selection?: QuickReplySelection) => {
       const text = rawText.trim();
       if (!text || isReplyingRef.current) return;
       // An unanswered error is replaced by the new question.
       const earlier = messagesRef.current.filter((message) => message.role !== 'error');
       setMessages([...earlier, {id: nextMessageId(), role: 'user', text}]);
-      void ask(text, toHistory(earlier));
+      void ask(text, toHistory(earlier), selection);
     },
     [ask, messagesRef],
   );
@@ -92,7 +111,11 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
       setMessages(remaining);
       // History is everything before the question being retried.
       const lastQuestion = remaining.map((message) => message.role).lastIndexOf('user');
-      void ask(failed.question, toHistory(remaining.slice(0, Math.max(0, lastQuestion))));
+      void ask(
+        failed.question,
+        toHistory(remaining.slice(0, Math.max(0, lastQuestion))),
+        failed.selection,
+      );
     },
     [ask, messagesRef],
   );

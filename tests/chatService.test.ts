@@ -364,3 +364,52 @@ test('history: a booking panel is sent only as a short note, never with booking 
   ]);
   assert.ok(!JSON.stringify(toHistory(messages)).includes('b-1'));
 });
+
+// --- Quick replies and the buyer profile ----------------------------------------
+
+test('a tapped quick reply is sent as the message, with its selection and the latest profile', async () => {
+  const {fetchImpl, requests} = fakeFetch(() =>
+    json({
+      reply: 'How will you mostly use the car?',
+      quick_replies: [
+        {label: 'Daily city commuting', slot: 'usage', value: 'city'},
+        {label: 'City and highway driving', slot: 'usage', value: 'mixed'},
+        {label: 'Frequent highway trips', slot: 'usage', value: 'highway'},
+        {label: 'Mostly family use', slot: 'usage', value: 'family'},
+        {label: 'A fifth one', slot: 'usage', value: 'x'},
+        {label: 'Missing a value', slot: 'usage'},
+      ],
+      buyer_profile: {shopping: true, color: 'pink', color_flex: 'any'},
+    }),
+  );
+  const history: ChatTurn[] = [
+    {role: 'user', content: 'My budget is around ₹10 lakh and I want a pink sedan.'},
+    {role: 'assistant', content: 'Would you consider other colours?'},
+  ];
+  const reply = await service({fetchImpl}).sendMessage('Other colours are fine', history, {
+    buyerProfile: {shopping: true, color: 'pink', color_flex: 'strict'},
+    selection: {slot: 'color_flex', value: 'any'},
+  });
+  const body = JSON.parse(String(requests[0].init.body));
+  assert.equal(body.message, 'Other colours are fine');
+  assert.deepEqual(body.history, history);
+  assert.deepEqual(body.selection, {slot: 'color_flex', value: 'any'});
+  assert.deepEqual(body.buyer_profile, {shopping: true, color: 'pink', color_flex: 'strict'});
+  // At most four well-formed buttons; the new profile is kept for the next message.
+  assert.deepEqual(
+    reply.quickReplies?.map((option) => option.label),
+    [
+      'Daily city commuting',
+      'City and highway driving',
+      'Frequent highway trips',
+      'Mostly family use',
+    ],
+  );
+  assert.deepEqual(reply.buyerProfile, {shopping: true, color: 'pink', color_flex: 'any'});
+});
+
+test('without quick replies or a profile the request and reply are as before', () => {
+  assert.deepEqual(Object.keys(buildChatBody('Hi', [])), ['message', 'history', 'messages']);
+  const parsed = parseChatResponse({reply: 'Hi', quick_replies: [], buyer_profile: null});
+  assert.deepEqual(parsed, {text: 'Hi', citations: [], cars: []});
+});
