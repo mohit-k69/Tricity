@@ -24,7 +24,6 @@ import {
   carTitle,
   formatPriceFull,
   formatPriceLakh,
-  isValidPhone,
 } from '../../utils/carFormat';
 import {CarImage} from '../cars/CarImage';
 import {BottomSheet} from '../layout/BottomSheet';
@@ -77,6 +76,9 @@ export function BookTestDriveSheet({car, isOpen, onClose, onShowMessage}: BookTe
 /**
  * The test-drive booking form, used in the booking sheet and inside the Rizz
  * chat. Books with the signed-in user's own session (RLS checks it again).
+ * Fields run top to bottom in the order people decide: which car (shown),
+ * when, where, then who (prefilled from the account). No phone number: the
+ * showroom reaches the customer through their account.
  */
 export function TestDriveForm({
   car,
@@ -101,7 +103,6 @@ export function TestDriveForm({
   const auth = useAuth();
   const {create} = useBookingMutations(auth.user?.id ?? null);
   const [name, setName] = useState(auth.user?.name ?? '');
-  const [phone, setPhone] = useState('');
   const [showroomCity, setShowroomCity] = useState<ShowroomCity>(
     initialCity ?? (isShowroomCity(car.city) ? car.city : SHOWROOM_CITIES[0]),
   );
@@ -117,24 +118,16 @@ export function TestDriveForm({
   );
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const phoneRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
 
   const {min: minDate, max: maxDate} = bookableDateRange(openedOn);
   const isBusy = create.isPending;
+  const size = compact ? 'compact' : 'regular';
+  const padding = compact ? 'w-full px-3' : 'w-full px-4';
+  const groupGap = compact ? 'mt-3' : 'mt-4';
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) {
-      setError('Enter your name.');
-      nameRef.current?.focus();
-      return;
-    }
-    if (!isValidPhone(phone)) {
-      setError('Enter a valid phone number, like 98765 43210.');
-      phoneRef.current?.focus();
-      return;
-    }
     const dateValue = preferredDate ? toDbDate(preferredDate) : '';
     const dateProblem = preferredDateProblem(dateValue, new Date());
     if (dateProblem) {
@@ -142,12 +135,17 @@ export function TestDriveForm({
       dateRef.current?.focus();
       return;
     }
+    if (!name.trim()) {
+      setError('Enter your name.');
+      nameRef.current?.focus();
+      return;
+    }
     setError(null);
     try {
       const booking = await create.mutateAsync({
         car_id: car.id,
         customer_name: name,
-        customer_phone: phone,
+        customer_phone: '',
         showroom_city: showroomCity,
         preferred_date: dateValue,
       });
@@ -157,52 +155,12 @@ export function TestDriveForm({
     }
   };
 
-  const invalid = (field: 'name' | 'phone' | 'date') =>
+  const invalid = (field: 'name' | 'date') =>
     error !== null &&
-    ((field === 'name' && !name.trim()) ||
-      (field === 'phone' && !isValidPhone(phone)) ||
-      (field === 'date' && error.startsWith('Choose a date')));
-
-  const size = compact ? 'compact' : 'regular';
-  const gap = compact ? 'mt-2.5' : 'mt-4';
-  const nameField = (
-    <input
-      id={`${idPrefix}-name`}
-      ref={nameRef}
-      name="name"
-      autoComplete="name"
-      autoCapitalize="words"
-      placeholder="Full name"
-      maxLength={80}
-      value={name}
-      onChange={(event) => setName(event.target.value)}
-      disabled={isBusy}
-      aria-invalid={invalid('name') || undefined}
-      aria-describedby={ERROR_ID}
-      className={`mt-1 ${fieldClass(invalid('name'), compact ? 'w-full px-3' : 'w-full px-4', size)}`}
-    />
-  );
-  const phoneField = (
-    <input
-      id={`${idPrefix}-phone`}
-      ref={phoneRef}
-      name="tel"
-      type="tel"
-      inputMode="tel"
-      autoComplete="tel"
-      placeholder="98765 43210"
-      maxLength={20}
-      value={phone}
-      onChange={(event) => setPhone(event.target.value)}
-      disabled={isBusy}
-      aria-invalid={invalid('phone') || undefined}
-      aria-describedby={ERROR_ID}
-      className={`mt-1 ${fieldClass(invalid('phone'), compact ? 'w-full px-3' : 'w-full px-4', size)}`}
-    />
-  );
+    ((field === 'name' && !name.trim()) || (field === 'date' && error.startsWith('Choose a date')));
 
   return (
-    <form onSubmit={handleSubmit} noValidate className={compact ? 'pt-1' : 'pt-3'}>
+    <form onSubmit={handleSubmit} noValidate className={compact ? 'pt-2' : 'pt-3'}>
       <h2
         id={`${idPrefix}-title`}
         className={
@@ -212,77 +170,42 @@ export function TestDriveForm({
         Book a test drive
       </h2>
 
-      {compact ? (
-        <p className="truncate text-[13px] text-ink-secondary">
-          <span className="font-semibold text-ink-primary">{carTitle(car)}</span>
-          {' · '}
-          {formatPriceLakh(car.price_inr)}
-        </p>
-      ) : (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-pill p-2.5">
-          <CarImage
-            src={car.image_url}
-            alt={carFullName(car)}
-            className="h-14 w-14 shrink-0 rounded-xl"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ink-primary">
-              {carTitle(car)}
-            </p>
-            <p className="truncate text-[12.5px] text-ink-secondary">
-              {[car.variant, car.year ? String(car.year) : null].filter(Boolean).join(' · ')}
-            </p>
+      {/* 1. The car: the same look as a car card, in one row. */}
+      <div
+        className={`flex items-center gap-3 rounded-2xl bg-surface-pill ${compact ? 'p-2' : 'mt-4 p-2.5'}`}
+      >
+        <CarImage
+          src={car.image_url}
+          alt={carFullName(car)}
+          className={`shrink-0 rounded-xl ${compact ? 'h-11 w-11' : 'h-14 w-14'}`}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink-primary">
+            {carTitle(car)}
+          </p>
+          <p className="truncate text-[12px] text-ink-secondary">
+            {[car.year ? String(car.year) : null, car.fuel_type, car.transmission]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {compact ? null : (
             <p className="mt-0.5 flex items-center gap-1 truncate text-[12.5px] text-ink-secondary">
               <MapPin className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span className="truncate">{carLocation(car)}</span>
             </p>
-          </div>
-          <p
-            className="shrink-0 self-start pr-1 pt-0.5 text-[14px] font-bold tabular-nums text-ink-primary"
-            title={formatPriceFull(car.price_inr)}
-          >
-            {formatPriceLakh(car.price_inr)}
-          </p>
+          )}
         </div>
-      )}
+        <p
+          className="shrink-0 self-start pr-1 pt-0.5 text-[13.5px] font-bold tabular-nums text-ink-primary"
+          title={formatPriceFull(car.price_inr)}
+        >
+          {formatPriceLakh(car.price_inr)}
+        </p>
+      </div>
 
-      {compact ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <div className="min-w-0">
-            <FieldLabel htmlFor={`${idPrefix}-name`}>Your name</FieldLabel>
-            {nameField}
-          </div>
-          <div className="min-w-0">
-            <FieldLabel htmlFor={`${idPrefix}-phone`}>Phone</FieldLabel>
-            {phoneField}
-          </div>
-        </div>
-      ) : (
-        <>
-          <FieldLabel htmlFor={`${idPrefix}-name`} className="mt-4">
-            Your name
-          </FieldLabel>
-          {nameField}
-          <FieldLabel htmlFor={`${idPrefix}-phone`} className="mt-4">
-            Phone number
-          </FieldLabel>
-          {phoneField}
-        </>
-      )}
-
-      <FieldLabel id={`${idPrefix}-city-label`} className={gap}>
-        Showroom
-      </FieldLabel>
-      <ShowroomCityPicker
-        labelId={`${idPrefix}-city-label`}
-        value={showroomCity}
-        onChange={setShowroomCity}
-        disabled={isBusy}
-        compact={compact}
-      />
-
-      <FieldLabel htmlFor={`${idPrefix}-date`} className={gap}>
-        Preferred date
+      {/* 2. When */}
+      <FieldLabel htmlFor={`${idPrefix}-date`} className={groupGap}>
+        Date
       </FieldLabel>
       <input
         id={`${idPrefix}-date`}
@@ -296,20 +219,51 @@ export function TestDriveForm({
         disabled={isBusy}
         aria-invalid={invalid('date') || undefined}
         aria-describedby={ERROR_ID}
-        className={`mt-1 ${fieldClass(invalid('date'), compact ? 'w-full px-3' : 'w-full px-4', size)}`}
+        className={`mt-1 block text-left ${fieldClass(invalid('date'), padding, size)}`}
+      />
+
+      {/* 3. Where */}
+      <FieldLabel id={`${idPrefix}-city-label`} className={groupGap}>
+        Showroom
+      </FieldLabel>
+      <ShowroomCityPicker
+        labelId={`${idPrefix}-city-label`}
+        value={showroomCity}
+        onChange={setShowroomCity}
+        disabled={isBusy}
+        compact={compact}
+      />
+
+      {/* 4. Who: prefilled from the account. */}
+      <FieldLabel htmlFor={`${idPrefix}-name`} className={groupGap}>
+        Your name
+      </FieldLabel>
+      <input
+        id={`${idPrefix}-name`}
+        ref={nameRef}
+        name="name"
+        autoComplete="name"
+        autoCapitalize="words"
+        placeholder="Full name"
+        maxLength={80}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        disabled={isBusy}
+        aria-invalid={invalid('name') || undefined}
+        aria-describedby={ERROR_ID}
+        className={`mt-1 ${fieldClass(invalid('name'), padding, size)}`}
       />
 
       <FormError id={ERROR_ID} message={error} spacing={compact ? 'mt-2' : 'mt-3'} />
 
-      <PrimaryButton isBusy={isBusy} size={size} className={compact ? 'mt-3' : 'mt-5'}>
+      <PrimaryButton isBusy={isBusy} size={size} className={compact ? 'mt-3.5' : 'mt-5'}>
         Confirm test drive
       </PrimaryButton>
-      {compact ? null : (
-        <p className="mt-3 text-center text-[12px] leading-relaxed text-ink-secondary">
-          The showroom will call you to confirm a time. You can reschedule or cancel from your
-          profile.
-        </p>
-      )}
+      <p
+        className={`text-center text-ink-secondary ${compact ? 'mt-2 text-[11.5px]' : 'mt-3 text-[12px] leading-relaxed'}`}
+      >
+        The showroom will contact you to confirm a time.
+      </p>
     </form>
   );
 }

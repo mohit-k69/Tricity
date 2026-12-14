@@ -75,10 +75,10 @@ export function formatBookingDate(value: string): string {
 export function validateNewBooking(input: NewBooking): NewBooking {
   const car_id = input.car_id?.trim();
   const customer_name = input.customer_name?.trim().replace(/\s+/g, ' ');
-  const customer_phone = input.customer_phone?.trim();
+  // Optional: the booking form no longer asks for it (the account is the contact).
+  const customer_phone = input.customer_phone?.trim() ?? '';
   if (!car_id) throw new BookingError('Choose a car to test drive.');
   if (!customer_name) throw new BookingError('Enter your name.');
-  if (!customer_phone) throw new BookingError('Enter your phone number.');
   if (!isDbDate(input.preferred_date)) throw new BookingError('Choose a valid date.');
   if (!isShowroomCity(input.showroom_city)) throw new BookingError('Choose a showroom city.');
   return {

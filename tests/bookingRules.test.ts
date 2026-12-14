@@ -50,7 +50,8 @@ test('new bookings are cleaned and checked', () => {
   );
   assert.throws(() => validateNewBooking({...valid, preferred_date: '2026-13-01'}), /valid date/);
   assert.throws(() => validateNewBooking({...valid, customer_name: '  '}), /name/);
-  assert.throws(() => validateNewBooking({...valid, customer_phone: ''}), /phone/);
+  // The phone number is optional: the form no longer asks for it.
+  assert.equal(validateNewBooking({...valid, customer_phone: ''}).customer_phone, '');
   assert.throws(() => validateNewBooking({...valid, car_id: ''}), /car/);
 });
 

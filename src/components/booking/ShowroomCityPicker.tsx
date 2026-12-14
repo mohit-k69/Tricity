@@ -28,7 +28,9 @@ export function ShowroomCityPicker({
             onClick={() => onChange(city)}
             className={`${compact ? 'min-h-9' : 'min-h-[44px]'} min-w-0 flex-1 truncate rounded-full border px-2 text-[13.5px] leading-none transition-all duration-150 active:scale-[0.97] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25 ${
               isSelected
-                ? 'border-border-selected bg-surface-pill font-semibold text-ink-primary'
+                ? compact
+                  ? 'border-brand/40 bg-brand/10 font-semibold text-brand'
+                  : 'border-border-selected bg-surface-pill font-semibold text-ink-primary'
                 : 'border-border-subtle bg-white font-medium text-ink-muted hover:border-border-hover hover:text-ink-primary'
             }`}
           >
