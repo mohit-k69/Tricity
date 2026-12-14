@@ -9,9 +9,7 @@ type StartOption = {id: string; label: string} & (
 );
 
 const START_OPTIONS: readonly StartOption[] = [
-  // Split by hand: it can't fit on one line within 35% of the chat width, and a
-  // hand-made break lets the button shrink to its text.
-  {id: 'car-journey', label: 'Begin your\ncar journey', prompt: 'Help me find the right car'},
+  {id: 'car-journey', label: 'Begin your car journey', prompt: 'Help me find the right car'},
   {
     id: 'manage-bookings',
     label: 'Manage Bookings',
@@ -47,9 +45,7 @@ export function ChatEmptyState({
 
       <ul aria-label="Get started" className="mt-6 flex flex-col items-start gap-2">
         {START_OPTIONS.map((option) => (
-          // The list sits inside the chat's 16px side padding, so 35% + 10px
-          // keeps each option just under 35% of the full chat width.
-          <li key={option.id} className="max-w-[calc(35%+10px)]">
+          <li key={option.id}>
             <button
               type="button"
               onClick={() =>
@@ -57,7 +53,7 @@ export function ChatEmptyState({
                   ? onPickSuggestion(option.prompt)
                   : onShowMessage(option.comingSoon)
               }
-              className="rounded-[18px] border border-border-subtle bg-white px-3 py-2 text-left whitespace-pre-line text-[12.5px] font-medium leading-snug text-ink-primary shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-150 hover:border-border-hover hover:bg-surface-hover active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+              className="whitespace-nowrap rounded-full border border-brand/20 bg-brand/[0.08] px-2.5 py-1.5 text-[12px] font-semibold text-brand transition-all duration-150 hover:border-brand/35 hover:bg-brand/[0.14] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
             >
               {option.label}
             </button>
