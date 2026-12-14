@@ -29,8 +29,8 @@ import {FieldLabel, FormError} from '../ui/Form';
 import {fieldClass} from '../ui/styles';
 import {ShowroomCityPicker} from './ShowroomCityPicker';
 
-const TITLE_ID = 'book-test-drive-title';
-const ERROR_ID = 'book-test-drive-error';
+const ID_PREFIX = 'book-test-drive';
+const TITLE_ID = `${ID_PREFIX}-title`;
 
 interface BookTestDriveSheetProps {
   /** Kept while closing so the sheet can slide away with its content. */
@@ -43,32 +43,60 @@ interface BookTestDriveSheetProps {
 export function BookTestDriveSheet({car, isOpen, onClose, onShowMessage}: BookTestDriveSheetProps) {
   return (
     <BottomSheet isOpen={isOpen && car !== null} onClose={onClose} labelledBy={TITLE_ID}>
-      {car ? <BookingForm car={car} onClose={onClose} onShowMessage={onShowMessage} /> : null}
+      {car ? (
+        <TestDriveForm
+          car={car}
+          idPrefix={ID_PREFIX}
+          onBooked={(date) => {
+            onClose();
+            onShowMessage(`Test drive booked for ${formatBookingDate(date)}`, 'success');
+          }}
+        />
+      ) : null}
     </BottomSheet>
   );
 }
 
-function BookingForm({
+/**
+ * The test-drive booking form, used in the booking sheet and inside the Rizz
+ * chat. Books with the signed-in user's own session (RLS checks it again).
+ */
+export function TestDriveForm({
   car,
-  onClose,
-  onShowMessage,
+  idPrefix,
+  onBooked,
+  initialDate,
+  initialCity,
+  compact = false,
 }: {
   car: Car;
-  onClose: () => void;
-  onShowMessage: BookTestDriveSheetProps['onShowMessage'];
+  /** Keeps field ids unique when several forms are on screen. */
+  idPrefix: string;
+  /** Called with the booked date (YYYY-MM-DD) once the booking is saved. */
+  onBooked: (date: string) => void;
+  /** A date the customer already asked for (YYYY-MM-DD); ignored when not bookable. */
+  initialDate?: string;
+  initialCity?: ShowroomCity;
+  /** Smaller heading, for use inside the chat. */
+  compact?: boolean;
 }) {
+  const ERROR_ID = `${idPrefix}-error`;
   const auth = useAuth();
   const {create} = useBookingMutations(auth.user?.id ?? null);
   const [name, setName] = useState(auth.user?.name ?? '');
   const [phone, setPhone] = useState('');
   const [showroomCity, setShowroomCity] = useState<ShowroomCity>(
-    isShowroomCity(car.city) ? car.city : SHOWROOM_CITIES[0],
+    initialCity ?? (isShowroomCity(car.city) ? car.city : SHOWROOM_CITIES[0]),
   );
   // The day the form opened: sets the earliest and latest dates on offer.
   const [openedOn] = useState(() => new Date());
-  // Tomorrow by default: same-day slots are rarely free.
+  // The date they asked for when it is bookable, else tomorrow (same-day slots are rarely free).
   const [preferredDate, setPreferredDate] = useState<Date | null>(() =>
-    fromDbDate(dbDateAfter(openedOn, 1)),
+    fromDbDate(
+      initialDate && !preferredDateProblem(initialDate, openedOn)
+        ? initialDate
+        : dbDateAfter(openedOn, 1),
+    ),
   );
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -106,8 +134,7 @@ function BookingForm({
         showroom_city: showroomCity,
         preferred_date: dateValue,
       });
-      onClose();
-      onShowMessage(`Test drive booked for ${formatBookingDate(dateValue)}`, 'success');
+      onBooked(dateValue);
     } catch (caught) {
       setError(userMessage(caught, BOOKING_FALLBACK_MESSAGE));
     }
@@ -121,7 +148,10 @@ function BookingForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="pt-3">
-      <h2 id={TITLE_ID} className="text-[22px] font-semibold tracking-[-0.02em] text-ink-primary">
+      <h2
+        id={`${idPrefix}-title`}
+        className={`font-semibold tracking-[-0.02em] text-ink-primary ${compact ? 'text-[16px]' : 'text-[22px]'}`}
+      >
         Book a test drive
       </h2>
 
@@ -151,11 +181,11 @@ function BookingForm({
         </p>
       </div>
 
-      <FieldLabel htmlFor="booking-name" className="mt-4">
+      <FieldLabel htmlFor={`${idPrefix}-name`} className="mt-4">
         Your name
       </FieldLabel>
       <input
-        id="booking-name"
+        id={`${idPrefix}-name`}
         ref={nameRef}
         name="name"
         autoComplete="name"
@@ -170,11 +200,11 @@ function BookingForm({
         className={`mt-1.5 ${fieldClass(invalid('name'))}`}
       />
 
-      <FieldLabel htmlFor="booking-phone" className="mt-4">
+      <FieldLabel htmlFor={`${idPrefix}-phone`} className="mt-4">
         Phone number
       </FieldLabel>
       <input
-        id="booking-phone"
+        id={`${idPrefix}-phone`}
         ref={phoneRef}
         name="tel"
         type="tel"
@@ -190,21 +220,21 @@ function BookingForm({
         className={`mt-1.5 ${fieldClass(invalid('phone'))}`}
       />
 
-      <FieldLabel id="booking-city-label" className="mt-4">
+      <FieldLabel id={`${idPrefix}-city-label`} className="mt-4">
         Showroom
       </FieldLabel>
       <ShowroomCityPicker
-        labelId="booking-city-label"
+        labelId={`${idPrefix}-city-label`}
         value={showroomCity}
         onChange={setShowroomCity}
         disabled={isBusy}
       />
 
-      <FieldLabel htmlFor="booking-date" className="mt-4">
+      <FieldLabel htmlFor={`${idPrefix}-date`} className="mt-4">
         Preferred date
       </FieldLabel>
       <input
-        id="booking-date"
+        id={`${idPrefix}-date`}
         ref={dateRef}
         name="preferred-date"
         type="date"

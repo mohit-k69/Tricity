@@ -1,3 +1,4 @@
+import type {ShowroomCity} from './booking.ts';
 import type {Car} from './car.ts';
 import {UserFacingError} from './errors.ts';
 
@@ -25,6 +26,25 @@ export interface ChatReplySections {
   followUp?: string;
 }
 
+export const CHAT_BOOKING_ACTIONS = ['book', 'reschedule', 'cancel', 'view'] as const;
+export type ChatBookingActionType = (typeof CHAT_BOOKING_ACTIONS)[number];
+
+/**
+ * What the customer asked Rizz to do with a test drive. The app shows a
+ * secure panel for it under the reply (sign-in first for guests); every
+ * change is made with the customer's own session, never by Rizz.
+ */
+export interface ChatBookingAction {
+  type: ChatBookingActionType;
+  /** The car to book (only for 'book'), as a live inventory row. */
+  car?: Car;
+  /** A date the customer mentioned (YYYY-MM-DD). */
+  preferredDate?: string;
+  showroomCity?: ShowroomCity;
+  /** The customer's words for which booking ("the Creta", "Friday's"). */
+  bookingHint?: string;
+}
+
 /** A parsed reply from `functions/v1/chat`. */
 export interface ChatReply extends ChatReplySections {
   /** The whole reply as one text (also what goes back as history). */
@@ -32,6 +52,7 @@ export interface ChatReply extends ChatReplySections {
   citations: ChatCitation[];
   /** Recommended cars, refreshed from `public.cars` when possible. */
   cars: Car[];
+  bookingAction?: ChatBookingAction;
 }
 
 /** A message in the Rizz AI conversation. */
@@ -43,6 +64,7 @@ export type ChatMessage =
       text: string;
       cars: Car[];
       citations: ChatCitation[];
+      bookingAction?: ChatBookingAction;
     } & ChatReplySections)
   /** A failed reply: shown inline with a retry button, never sent as history. */
   | {id: string; role: 'error'; text: string; question: string};

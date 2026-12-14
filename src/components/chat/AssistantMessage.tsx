@@ -1,9 +1,10 @@
 import type {Car} from '../../types/car';
-import type {ChatCitation, ChatReplySections} from '../../types/chat';
+import type {ChatBookingAction, ChatCitation, ChatReplySections} from '../../types/chat';
 import {assistantLayout, parseReply, parseSpans, type TextSpan} from '../../utils/chatText';
 import {cardEnterDelay} from '../../utils/listMotion';
 import {CarCard} from '../cars/CarCard';
 import {AssistantAvatar} from './AssistantAvatar';
+import {ChatBookingPanel} from './ChatBookingPanel';
 import {Citations} from './Citations';
 
 const TEXT_CLASS = 'break-words text-[14.5px] leading-relaxed text-ink-primary';
@@ -19,12 +20,19 @@ export function AssistantMessage({
   followUp,
   cars,
   citations,
+  bookingAction,
+  messageId,
   onBookTestDrive,
+  onShowMessage,
 }: ChatReplySections & {
   text: string;
   cars: readonly Car[];
   citations: readonly ChatCitation[];
+  /** A booking the customer asked for in words: shows the secure panel below. */
+  bookingAction?: ChatBookingAction;
+  messageId: string;
   onBookTestDrive: (car: Car) => void;
+  onShowMessage: (text: string, tone?: 'success') => void;
 }) {
   const layout = assistantLayout({text, intro, followUp, hasCars: cars.length > 0});
 
@@ -65,6 +73,14 @@ export function AssistantMessage({
             </div>
           );
         })}
+
+        {bookingAction ? (
+          <ChatBookingPanel
+            action={bookingAction}
+            panelId={`booking-${messageId}`}
+            onShowMessage={onShowMessage}
+          />
+        ) : null}
 
         {citations.length > 0 ? <Citations citations={citations} /> : null}
       </div>

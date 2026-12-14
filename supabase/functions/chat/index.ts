@@ -59,6 +59,15 @@ const TOOLS = [
             description:
               "Natural language description of desired traits, driving feel, boot space, comfort, or use case (e.g., 'plush ride for broken roads', 'comfortable rear seat for parents'). Leave empty for pure filter queries.",
           },
+          make: {
+            type: 'string',
+            description: "Filter by brand when the buyer names one (e.g. 'Honda').",
+          },
+          model: {
+            type: 'string',
+            description:
+              "Filter by model when the buyer names a car (e.g. 'Amaze'). Use this to find the car ID for a test drive.",
+          },
           city: {
             type: 'string',
             enum: ['Chandigarh', 'Mohali', 'Panchkula'],
@@ -121,112 +130,6 @@ const TOOLS = [
       },
     },
   },
-  {
-    type: 'function',
-    function: {
-      name: 'book_test_drive',
-      description:
-        'Book a new test-drive appointment for a specific car ID after checking live stock_status. Only available cars can be booked.',
-      parameters: {
-        type: 'object',
-        properties: {
-          car_id: {
-            type: 'string',
-            description: 'Car ID such as CAR-004 or CAR-024.',
-          },
-          customer_name: {
-            type: 'string',
-            description: 'Customer full name.',
-          },
-          customer_phone: {
-            type: 'string',
-            description: 'Customer 10-digit mobile number.',
-          },
-          preferred_date: {
-            type: 'string',
-            description: 'Preferred test-drive date in YYYY-MM-DD format.',
-          },
-          showroom_city: {
-            type: 'string',
-            enum: ['Chandigarh', 'Mohali', 'Panchkula'],
-            description: 'Showroom city for the test drive.',
-          },
-        },
-        required: ['car_id', 'customer_name', 'customer_phone', 'preferred_date'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'get_my_bookings',
-      description:
-        'Look up existing test-drive bookings for a customer using their mobile phone number.',
-      parameters: {
-        type: 'object',
-        properties: {
-          customer_phone: {
-            type: 'string',
-            description: 'Customer mobile number.',
-          },
-        },
-        required: ['customer_phone'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'reschedule_test_drive',
-      description:
-        'Reschedule an existing confirmed test-drive appointment to a new date (and optional showroom city) after verifying booking ID and customer phone.',
-      parameters: {
-        type: 'object',
-        properties: {
-          booking_id: {
-            type: 'string',
-            description: 'Booking ID returned by get_my_bookings or book_test_drive.',
-          },
-          customer_phone: {
-            type: 'string',
-            description: 'Customer mobile number used when booking.',
-          },
-          new_preferred_date: {
-            type: 'string',
-            description: 'New test-drive date in YYYY-MM-DD format.',
-          },
-          new_showroom_city: {
-            type: 'string',
-            enum: ['Chandigarh', 'Mohali', 'Panchkula'],
-            description: 'Optional new showroom city.',
-          },
-        },
-        required: ['booking_id', 'customer_phone', 'new_preferred_date'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'cancel_test_drive',
-      description:
-        'Cancel an existing confirmed test-drive appointment after verifying booking ID and customer phone.',
-      parameters: {
-        type: 'object',
-        properties: {
-          booking_id: {
-            type: 'string',
-            description: 'Booking ID returned by get_my_bookings or book_test_drive.',
-          },
-          customer_phone: {
-            type: 'string',
-            description: 'Customer mobile number used when booking.',
-          },
-        },
-        required: ['booking_id', 'customer_phone'],
-      },
-    },
-  },
 ];
 
 const SYSTEM_PROMPT = `You are Rizz, an experienced sales executive at Tricity AutoHub, a pre-owned car dealer with showrooms in Chandigarh, Mohali and Panchkula. You chat like a friendly, experienced person at the showroom, never a robotic search engine or brochure reader. Always call the dealership "Tricity AutoHub". You are an AI advisor, not a human; say so plainly if asked.
@@ -265,10 +168,22 @@ Read the conversation history so every reply builds on what the buyer already to
    - **STOP pitching and STOP listing pros/cons.** Never criticize or re-explain a car the buyer has already chosen unless they explicitly ask for a review or it is \`reserved\`/\`sold\`.
    - Show ONLY that chosen car card (1 card).
    - Confirm its showroom availability in \`"lead_text"\` (e.g., *"Great choice—the 2025 Mahindra Bolero Neo is available at our Chandigarh showroom."*).
-   - In \`"follow_up"\`, keep it under 20 words and guide them to the UI button first: *"Tap **Book Test Drive** on the card above to pick your slot, or tell me your preferred day and city."* (Do NOT ask for name, phone, date, and city in a long text list unless they start typing booking details in chat.)
+   - In \`"follow_up"\`, keep it under 20 words: *"Tap **Book Test Drive** on the card, or just say 'book it' and I'll set it up here."* Never ask for name, phone, email or password in chat.
 4. **Stage 4 — Consultative Pivot & Smart Upsell:**
    - When an exact constraint has zero matches (\`exact_match_count: 0\`), acknowledge what is missing in \`"lead_text"\`, show the closest alternatives in \`"cars"\`, and ask ONE simple pivot question (e.g., *"Would you be open to other colours?"*).
    - Suggest a higher-variant or slightly higher-budget option ONLY when it directly solves a need the buyer mentioned (e.g., highway comfort or automatic convenience), never pushily.
+
+# Test drives and bookings in chat
+The buyer can book, reschedule, cancel or see their test drives by just asking (e.g. "book a test drive", "can you book it for Saturday?", "move my test drive to Monday", "cancel my booking", "show my bookings"). When they do, set \`"booking_action"\` and the app opens a secure booking panel under your reply. The panel signs them in (guests type their email and password there, never in chat) and saves the booking with their own account. You do not book anything yourself.
+- **type:** "book" for a new test drive, "reschedule" to change the date or showroom of an existing one, "cancel" to cancel one, "view" to list them.
+- **car_id (book only):** the ID of the car to test drive. Use the car the buyer means: earlier replies end with notes like "[Cars shown: 2025 Honda Amaze (id CAR-012)]"; "this one" or "it" means the car the buyer last picked. If the car isn't clear, or they name a car not shown yet, call \`search_cars\` with \`make\`/\`model\` to find it. Only an \`available\` car can be booked: for a \`reserved\` or \`sold\` car leave \`booking_action\` null, say so and show available alternatives. If you can't tell which car they mean, leave it null and ask which one, in one short question.
+- **preferred_date:** only if they gave a day, as YYYY-MM-DD worked out from today's date (given below). Otherwise null.
+- **showroom_city:** "Chandigarh", "Mohali" or "Panchkula" if they said one; for "book" default to the car's own city. Otherwise null.
+- **booking_hint (reschedule/cancel):** a few words naming which booking they mean, e.g. "Amaze" or "Friday", else null.
+- With a booking_action, keep it short: \`"lead_text"\` says the panel is ready (e.g. "Sure, your test drive form for the 2025 Honda Amaze is just below."), \`"follow_up"\` is "" or one short line, and \`"cars"\` is []. Never say a booking is done, changed or cancelled: the buyer confirms it in the panel.
+- Never ask for or accept an email, password, phone number or name in chat. If they type a password or other secret, don't repeat it; tell them to use the secure panel instead.
+- A note "[Booking panel shown: …]" means a panel was already opened; don't open the same one again unless they ask.
+- Use \`"booking_action": null\` for everything else.
 
 # Strict Brevity & Cards-First Rules
 - Reply with a SINGLE valid JSON object and nothing else:
@@ -276,8 +191,10 @@ Read the conversation history so every reply builds on what the buyer already to
     "lead_text": "1 short sentence (max 18 words) opening the reply",
     "cars": ["CAR-001"],
     "follow_up": "1 to 2 short sentences (max 32 words total): sharp insight or next-step nudge + ONE question",
-    "citations": [{"title": "exact doc_name and section_header from search_policies"}]
+    "citations": [{"title": "exact doc_name and section_header from search_policies"}],
+    "booking_action": null
   }
+  where "booking_action" is null or {"type": "book" | "reschedule" | "cancel" | "view", "car_id": "CAR-001" | null, "preferred_date": "YYYY-MM-DD" | null, "showroom_city": "Chandigarh" | "Mohali" | "Panchkula" | null, "booking_hint": "short text" | null}
 - **Hard Word Caps:** Keep \`"lead_text"\` under 18 words and \`"follow_up"\` under 32 words. Never write multi-clause paragraphs, bullet lists of car specs, headings, or tables.
 - The visual card already shows photo, model, price, year, fuel, transmission, status, and **Book Test Drive**—never repeat those specs in text.
 - Use \`"cars": []\` for policy questions, greetings, booking confirmations, and while you are still learning what the buyer needs. Use \`"citations": []\` when no policy was used.
@@ -306,6 +223,7 @@ function parseStructuredReply(rawContent: string): {
   /** True when the model returned a "cars" list, even an empty one. */
   carsGiven: boolean;
   citations: Array<{title: string}>;
+  bookingAction: unknown;
 } {
   const cleaned = rawContent
     .trim()
@@ -338,8 +256,15 @@ function parseStructuredReply(rawContent: string): {
             .filter((c: {title: string} | null): c is {title: string} => Boolean(c?.title))
         : [];
 
-      if (leadText || followUp || carIds.length > 0) {
-        return {leadText, followUp, carIds, carsGiven: Array.isArray(parsed.cars), citations};
+      if (leadText || followUp || carIds.length > 0 || parsed.booking_action) {
+        return {
+          leadText,
+          followUp,
+          carIds,
+          carsGiven: Array.isArray(parsed.cars),
+          citations,
+          bookingAction: parsed.booking_action ?? null,
+        };
       }
     }
   } catch {
@@ -352,7 +277,56 @@ function parseStructuredReply(rawContent: string): {
     carIds: [],
     carsGiven: false,
     citations: [],
+    bookingAction: null,
   };
+}
+
+const BOOKING_TYPES = ['book', 'reschedule', 'cancel', 'view'] as const;
+const SHOWROOM_CITIES = ['Chandigarh', 'Mohali', 'Panchkula'];
+
+interface BookingAction {
+  type: (typeof BOOKING_TYPES)[number];
+  car_id: string | null;
+  preferred_date: string | null;
+  showroom_city: string | null;
+  booking_hint: string | null;
+}
+
+/** A non-empty trimmed string, else null. */
+const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/**
+ * The model's booking_action with only well-formed values. It only opens a
+ * panel in the app; the panel signs the buyer in and saves with their own
+ * account, so nothing here can book or change anything by itself.
+ */
+function cleanBookingAction(raw: unknown): BookingAction | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const type = BOOKING_TYPES.find((t) => t === value.type);
+  if (!type) return null;
+  const date = text(value.preferred_date);
+  const city = text(value.showroom_city);
+  return {
+    type,
+    car_id: type === 'book' ? (text(value.car_id)?.toUpperCase() ?? null) : null,
+    preferred_date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    showroom_city: SHOWROOM_CITIES.find((c) => c.toLowerCase() === city?.toLowerCase()) ?? null,
+    booking_hint: text(value.booking_hint)?.slice(0, 80) ?? null,
+  };
+}
+
+/** Today in India, e.g. "Monday, 14 December 2026 (2026-12-14)". */
+function todayInIndia(now = new Date()): string {
+  const zone = {timeZone: 'Asia/Kolkata'};
+  const long = now.toLocaleDateString('en-IN', {
+    ...zone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  return `${long} (${now.toLocaleDateString('en-CA', zone)})`;
 }
 
 Deno.serve(async (req) => {
@@ -390,16 +364,6 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, adminKey);
 
-    let authenticatedUserId: string | null = null;
-    const authHeader = req.headers.get('authorization') || '';
-    const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (bearerToken && !bearerToken.startsWith('sb_publishable_')) {
-      const {data: userData} = await supabase.auth.getUser(bearerToken);
-      if (userData?.user?.id) {
-        authenticatedUserId = userData.user.id;
-      }
-    }
-
     const returnedCarsMap = new Map<string, Record<string, unknown>>();
     const returnedCitationsMap = new Map<
       string,
@@ -413,6 +377,12 @@ Deno.serve(async (req) => {
     ) {
       let query = supabase.from('cars').select(CAR_SELECT_COLUMNS);
 
+      if (args.make) {
+        query = query.ilike('make', `%${String(args.make).trim()}%`);
+      }
+      if (args.model) {
+        query = query.ilike('model', `%${String(args.model).trim()}%`);
+      }
       if (args.city && !options.ignoreCity) {
         query = query.ilike('city', String(args.city).trim());
       }
@@ -447,8 +417,12 @@ Deno.serve(async (req) => {
       toolCallsUsed.push(name);
 
       if (name === 'search_cars') {
+        // A named car is an exact lookup, so it skips the semantic search.
         const hasSemantic =
-          typeof args.semantic_query === 'string' && args.semantic_query.trim().length > 0;
+          !args.make &&
+          !args.model &&
+          typeof args.semantic_query === 'string' &&
+          args.semantic_query.trim().length > 0;
 
         if (hasSemantic) {
           const qEmb = await getQueryEmbedding(
@@ -562,169 +536,12 @@ Deno.serve(async (req) => {
         return JSON.stringify({chunks});
       }
 
-      if (name === 'book_test_drive') {
-        const carId = String(args.car_id || '')
-          .trim()
-          .toUpperCase();
-        const {data: car, error: carErr} = await supabase
-          .from('cars')
-          .select('id, make, model, variant, city, sector_location, stock_status')
-          .eq('id', carId)
-          .maybeSingle();
-
-        if (carErr || !car) {
-          return JSON.stringify({
-            success: false,
-            reason: `Car ID ${carId} was not found in inventory.`,
-          });
-        }
-
-        if (car.stock_status !== 'available') {
-          return JSON.stringify({
-            success: false,
-            stock_status: car.stock_status,
-            car,
-            reason: `Cannot book a test drive because ${car.make} ${car.model} (${car.id}) is currently marked '${car.stock_status}'.`,
-          });
-        }
-
-        const insertPayload: Record<string, unknown> = {
-          car_id: car.id,
-          customer_name: String(args.customer_name).trim(),
-          customer_phone: String(args.customer_phone).trim(),
-          preferred_date: String(args.preferred_date).trim(),
-          showroom_city: String(args.showroom_city || car.city).trim(),
-          status: 'confirmed',
-        };
-        if (authenticatedUserId) {
-          insertPayload.user_id = authenticatedUserId;
-        }
-
-        const {data: booking, error: insertErr} = await supabase
-          .from('bookings')
-          .insert(insertPayload)
-          .select()
-          .single();
-
-        if (insertErr) {
-          return JSON.stringify({success: false, error: insertErr.message});
-        }
-
-        return JSON.stringify({success: true, booking, car});
-      }
-
-      if (name === 'get_my_bookings') {
-        const phone = String(args.customer_phone || '').trim();
-        const {data, error} = await supabase
-          .from('bookings')
-          .select(
-            'booking_id, car_id, customer_name, customer_phone, showroom_city, preferred_date, status',
-          )
-          .eq('customer_phone', phone)
-          .order('preferred_date', {ascending: true});
-
-        if (error) return JSON.stringify({error: error.message});
-        return JSON.stringify({bookings: data ?? []});
-      }
-
-      if (name === 'reschedule_test_drive') {
-        const bookingId = String(args.booking_id || '').trim();
-        const phone = String(args.customer_phone || '').trim();
-        const newDate = String(args.new_preferred_date || '').trim();
-
-        const {data: existing, error: findErr} = await supabase
-          .from('bookings')
-          .select(
-            'booking_id, car_id, customer_name, customer_phone, showroom_city, preferred_date, status',
-          )
-          .eq('booking_id', bookingId)
-          .eq('customer_phone', phone)
-          .maybeSingle();
-
-        if (findErr || !existing) {
-          return JSON.stringify({
-            success: false,
-            reason: 'No matching booking found for that booking ID and phone number.',
-          });
-        }
-
-        if (existing.status === 'cancelled') {
-          return JSON.stringify({
-            success: false,
-            reason: 'This booking has already been cancelled and cannot be rescheduled.',
-          });
-        }
-
-        const updates: Record<string, string> = {
-          preferred_date: newDate,
-          status: 'confirmed',
-        };
-        if (args.new_showroom_city) {
-          updates.showroom_city = String(args.new_showroom_city).trim();
-        }
-
-        const {data: updated, error: updErr} = await supabase
-          .from('bookings')
-          .update(updates)
-          .eq('booking_id', bookingId)
-          .select(
-            'booking_id, car_id, customer_name, customer_phone, showroom_city, preferred_date, status',
-          )
-          .single();
-
-        if (updErr) {
-          return JSON.stringify({success: false, error: updErr.message});
-        }
-
-        return JSON.stringify({success: true, booking: updated});
-      }
-
-      if (name === 'cancel_test_drive') {
-        const bookingId = String(args.booking_id || '').trim();
-        const phone = String(args.customer_phone || '').trim();
-
-        const {data: existing, error: findErr} = await supabase
-          .from('bookings')
-          .select('booking_id, car_id, customer_name, status')
-          .eq('booking_id', bookingId)
-          .eq('customer_phone', phone)
-          .maybeSingle();
-
-        if (findErr || !existing) {
-          return JSON.stringify({
-            success: false,
-            reason: 'No matching booking found for that booking ID and phone number.',
-          });
-        }
-
-        if (existing.status === 'cancelled') {
-          return JSON.stringify({
-            success: false,
-            reason: 'This test-drive booking is already cancelled.',
-          });
-        }
-
-        const {data: cancelled, error: cancelErr} = await supabase
-          .from('bookings')
-          .update({status: 'cancelled'})
-          .eq('booking_id', bookingId)
-          .select(
-            'booking_id, car_id, customer_name, customer_phone, showroom_city, preferred_date, status',
-          )
-          .single();
-
-        if (cancelErr) {
-          return JSON.stringify({success: false, error: cancelErr.message});
-        }
-
-        return JSON.stringify({success: true, booking: cancelled});
-      }
-
       return JSON.stringify({error: `Unknown tool: ${name}`});
     }
 
     const conversation: Array<Record<string, unknown>> = [
       {role: 'system', content: SYSTEM_PROMPT},
+      {role: 'system', content: `Today's date is ${todayInIndia()}.`},
       ...messagesInput,
     ];
 
@@ -796,6 +613,27 @@ Deno.serve(async (req) => {
           ? Array.from(returnedCarsMap.values())
           : [];
 
+    let bookingAction = cleanBookingAction(parsed.bookingAction);
+    if (bookingAction?.type === 'book') {
+      // Only open a booking form for a real car that can be test driven.
+      const carId = bookingAction.car_id;
+      let car = carId ? returnedCarsMap.get(carId) : undefined;
+      if (carId && !car) {
+        const {data} = await supabase
+          .from('cars')
+          .select(CAR_SELECT_COLUMNS)
+          .eq('id', carId)
+          .maybeSingle();
+        car = (data as Record<string, unknown> | null) ?? undefined;
+      }
+      if (!car || String(car.stock_status).toLowerCase() !== 'available') {
+        bookingAction = null;
+      } else if (!bookingAction.showroom_city) {
+        bookingAction.showroom_city =
+          SHOWROOM_CITIES.find((c) => c.toLowerCase() === String(car!.city).toLowerCase()) ?? null;
+      }
+    }
+
     const combinedReply = [parsed.leadText, parsed.followUp].filter(Boolean).join('\n\n');
 
     const citations =
@@ -808,6 +646,7 @@ Deno.serve(async (req) => {
         reply: combinedReply || rawFinalReply,
         cars: orderedCars,
         citations,
+        booking_action: bookingAction,
         tool_calls_used: toolCallsUsed,
       },
       {headers: corsHeaders},

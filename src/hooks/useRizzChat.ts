@@ -38,6 +38,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
             ...(reply.intro ? {intro: reply.intro, followUp: reply.followUp ?? ''} : {}),
             cars: reply.cars,
             citations: reply.citations,
+            ...(reply.bookingAction ? {bookingAction: reply.bookingAction} : {}),
           },
         ]);
       } catch (caught) {

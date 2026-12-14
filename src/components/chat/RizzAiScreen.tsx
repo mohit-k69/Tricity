@@ -15,7 +15,7 @@ interface RizzAiScreenProps {
   onRetry: (errorId: string) => void;
   /** Same handler as the Explore cards (gated by requireAuth). */
   onBookTestDrive: (car: Car) => void;
-  onShowMessage: (text: string) => void;
+  onShowMessage: (text: string, tone?: 'success') => void;
 }
 
 export function RizzAiScreen({
@@ -61,7 +61,10 @@ export function RizzAiScreen({
                     followUp={message.followUp}
                     cars={message.cars}
                     citations={message.citations}
+                    bookingAction={message.bookingAction}
+                    messageId={message.id}
                     onBookTestDrive={onBookTestDrive}
+                    onShowMessage={onShowMessage}
                   />
                 ) : (
                   <ChatErrorMessage

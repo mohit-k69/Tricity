@@ -1,6 +1,9 @@
+import {SHOWROOM_CITIES} from '../types/booking.ts';
 import {CAR_CITIES, type Car, type CarCity, type FuelType, type StockStatus} from '../types/car.ts';
 import {
+  CHAT_BOOKING_ACTIONS,
   ChatError,
+  type ChatBookingAction,
   type ChatCitation,
   type ChatMessage,
   type ChatReply,
@@ -44,11 +47,30 @@ const firstArray = (source: Json, keys: readonly string[]): unknown[] => {
   return [];
 };
 
+/**
+ * A note after an assistant reply saying which cards and booking panel were
+ * on screen, so Rizz knows what "book the Amaze" or "that one" refers to.
+ */
+function onScreenNote(message: Extract<ChatMessage, {role: 'assistant'}>): string {
+  const notes: string[] = [];
+  if (message.cars.length > 0) {
+    const cars = message.cars.map(
+      (car) =>
+        `${[car.year || null, car.make, car.model].filter(Boolean).join(' ')} (id ${car.id})`,
+    );
+    notes.push(`[Cars shown: ${cars.join('; ')}]`);
+  }
+  if (message.bookingAction) notes.push(`[Booking panel shown: ${message.bookingAction.type}]`);
+  return notes.length > 0 ? `\n\n${notes.join('\n')}` : '';
+}
+
 /** Earlier messages as context for the Edge Function (failed replies left out). */
 export function toHistory(messages: readonly ChatMessage[]): ChatTurn[] {
-  return messages.flatMap((message): ChatTurn[] =>
-    message.role === 'error' ? [] : [{role: message.role, content: message.text}],
-  );
+  return messages.flatMap((message): ChatTurn[] => {
+    if (message.role === 'error') return [];
+    if (message.role === 'user') return [{role: 'user', content: message.text}];
+    return [{role: 'assistant', content: message.text + onScreenNote(message)}];
+  });
 }
 
 /** The last few messages, oldest first, as `{role, content}` turns. */
@@ -172,11 +194,42 @@ function replySections(
   return {text: joinParagraphs(intro, below), intro, followUp: below};
 }
 
+const DB_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A booking request as the backend sent it, before its car is looked up. */
+export type RawBookingAction = Omit<ChatBookingAction, 'car'> & {carId?: string};
+
+/**
+ * The backend's `booking_action`, keeping only well-formed fields. Anything
+ * unexpected is dropped: this only decides which panel to show, and the
+ * panel itself checks every value again before saving.
+ */
+export function toBookingAction(raw: unknown): RawBookingAction | undefined {
+  if (!isObject(raw)) return undefined;
+  const type = CHAT_BOOKING_ACTIONS.find((value) => value === firstString(raw, ['type']));
+  if (!type) return undefined;
+  const action: RawBookingAction = {type};
+  const carId = firstString(raw, ['car_id', 'carId']);
+  if (type === 'book') {
+    if (!carId) return undefined; // nothing to book without a car
+    action.carId = carId;
+  }
+  const date = firstString(raw, ['preferred_date', 'preferredDate']);
+  if (date && DB_DATE.test(date)) action.preferredDate = date;
+  const city = firstString(raw, ['showroom_city', 'showroomCity']);
+  const matchedCity = SHOWROOM_CITIES.find((name) => name.toLowerCase() === city?.toLowerCase());
+  if (matchedCity) action.showroomCity = matchedCity;
+  const hint = firstString(raw, ['booking_hint', 'bookingHint']);
+  if (hint) action.bookingHint = hint.slice(0, 80);
+  return action;
+}
+
 /** Reads the reply text, citations and recommended cars from the response body. */
 export function parseChatResponse(body: unknown): ChatReplySections & {
   text: string;
   citations: ChatCitation[];
   cars: Car[];
+  bookingAction?: RawBookingAction;
 } {
   if (typeof body === 'string') return {text: body.trim(), citations: [], cars: []};
   if (!isObject(body)) return {text: '', citations: [], cars: []};
@@ -232,7 +285,8 @@ export function parseChatResponse(body: unknown): ChatReplySections & {
     }
   }
 
-  return {...sections, citations, cars};
+  const bookingAction = toBookingAction(source.booking_action ?? source.bookingAction);
+  return {...sections, citations, cars, ...(bookingAction ? {bookingAction} : {})};
 }
 
 /** Opener when the backend sent cars but no words. */
@@ -286,6 +340,28 @@ async function withLiveCars(
   }
   // Ids the inventory doesn't have (any more) are dropped.
   return cars.flatMap((car) => (live.has(car.id) ? [live.get(car.id)!] : []));
+}
+
+/**
+ * The booking request with its car as a live row. A 'book' request is
+ * dropped when the car can't be found or isn't available for test drives.
+ */
+export async function resolveBookingAction(
+  action: RawBookingAction | undefined,
+  shownCars: readonly Car[],
+  lookupCars: ChatServiceOptions['lookupCars'],
+): Promise<ChatBookingAction | undefined> {
+  if (!action) return undefined;
+  const {carId, ...rest} = action;
+  if (action.type !== 'book' || !carId) return rest;
+  let car = shownCars.find((shown) => shown.id === carId);
+  if (!car && lookupCars) {
+    car = await lookupCars([carId])
+      .then((live) => live.get(carId))
+      .catch(() => undefined);
+  }
+  if (!car || car.stock_status !== 'available') return undefined;
+  return {...rest, car};
 }
 
 /** Enough to draw a card: a name and a price. */
@@ -343,11 +419,17 @@ export function createChatService({
         throw new ChatError('network', CHAT_ERROR_MESSAGES.network);
       }
 
-      const parsed = parseChatResponse(body);
+      const {bookingAction: rawAction, ...parsed} = parseChatResponse(body);
       const cars = await withLiveCars(parsed.cars, lookupCars);
+      const bookingAction = await resolveBookingAction(rawAction, cars, lookupCars);
       if (!parsed.text && cars.length === 0)
         throw new ChatError('empty', CHAT_ERROR_MESSAGES.empty);
-      return {...parsed, text: parsed.text || FALLBACK_CARS_INTRO, cars};
+      return {
+        ...parsed,
+        text: parsed.text || FALLBACK_CARS_INTRO,
+        cars,
+        ...(bookingAction ? {bookingAction} : {}),
+      };
     },
   };
 }

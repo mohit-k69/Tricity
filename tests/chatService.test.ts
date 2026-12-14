@@ -8,6 +8,8 @@ import {
   MAX_HISTORY_TURNS,
   parseChatResponse,
   recentHistory,
+  resolveBookingAction,
+  toBookingAction,
   toHistory,
   type ChatServiceOptions,
 } from '../src/services/chatService.ts';
@@ -280,4 +282,88 @@ test('a reply that takes too long times out', async () => {
     service({fetchImpl, timeoutMs: 10}).sendMessage('hi', []),
     (error: unknown) => error instanceof ChatError && error.kind === 'timeout',
   );
+});
+
+test('booking_action: only well-formed fields are kept', () => {
+  assert.deepEqual(
+    toBookingAction({
+      type: 'book',
+      car_id: 'CAR-001',
+      preferred_date: '2026-12-20',
+      showroom_city: 'mohali',
+      booking_hint: 'x'.repeat(100),
+    }),
+    {
+      type: 'book',
+      carId: 'CAR-001',
+      preferredDate: '2026-12-20',
+      showroomCity: 'Mohali',
+      bookingHint: 'x'.repeat(80),
+    },
+  );
+  assert.equal(toBookingAction({type: 'book'}), undefined, 'a booking needs a car');
+  assert.equal(toBookingAction({type: 'delete_everything'}), undefined);
+  assert.equal(toBookingAction(null), undefined);
+  assert.deepEqual(
+    toBookingAction({type: 'cancel', preferred_date: 'Friday', showroom_city: 'Delhi'}),
+    {type: 'cancel'},
+  );
+  assert.deepEqual(
+    parseChatResponse({reply: 'Sure', booking_action: {type: 'view'}}).bookingAction,
+    {
+      type: 'view',
+    },
+  );
+});
+
+test('a booking is only offered for a car that is available', async () => {
+  const shown = [liveCar('A')];
+  const lookups: string[][] = [];
+  const lookupCars = async (ids: readonly string[]) => {
+    lookups.push([...ids]);
+    return new Map([
+      ['B', liveCar('B')],
+      ['SOLD', liveCar('SOLD', {stock_status: 'sold'})],
+    ]);
+  };
+  const onScreen = await resolveBookingAction({type: 'book', carId: 'A'}, shown, lookupCars);
+  assert.equal(onScreen?.car?.id, 'A');
+  assert.deepEqual(lookups, [], 'a car on screen needs no lookup');
+  const looked = await resolveBookingAction({type: 'book', carId: 'B'}, shown, lookupCars);
+  assert.equal(looked?.car?.id, 'B');
+  assert.equal(
+    await resolveBookingAction({type: 'book', carId: 'SOLD'}, shown, lookupCars),
+    undefined,
+  );
+  assert.equal(
+    await resolveBookingAction({type: 'book', carId: 'NONE'}, shown, lookupCars),
+    undefined,
+  );
+  assert.deepEqual(
+    await resolveBookingAction({type: 'cancel', bookingHint: 'Amaze'}, [], undefined),
+    {
+      type: 'cancel',
+      bookingHint: 'Amaze',
+    },
+  );
+});
+
+test('history tells Rizz which cars and booking panels were on screen', () => {
+  const messages: ChatMessage[] = [
+    {
+      id: '1',
+      role: 'assistant',
+      text: 'Two picks',
+      citations: [],
+      cars: [liveCar('CAR-9', {year: 2025, make: 'Honda', model: 'Amaze'})],
+      bookingAction: {type: 'view'},
+    } as ChatMessage,
+  ];
+  assert.deepEqual(toHistory(messages), [
+    {
+      role: 'assistant',
+      content:
+        'Two picks\n\n[Cars shown: 2025 Honda Amaze (id CAR-9)]\n[Booking panel shown: view]',
+    },
+  ]);
 });

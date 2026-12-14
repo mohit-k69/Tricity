@@ -23,8 +23,15 @@ export function RescheduleForm({
   isBusy,
   onCancel,
   onSubmit,
+  initialDate,
+  initialCity,
+  keepLabel = 'Keep current date',
 }: {
   booking: Booking;
+  /** A new date the customer already asked for (YYYY-MM-DD); ignored when not bookable. */
+  initialDate?: string;
+  initialCity?: ShowroomCity;
+  keepLabel?: string;
   isBusy: boolean;
   onCancel: () => void;
   /** Resolves to an error message, or null on success. */
@@ -34,12 +41,13 @@ export function RescheduleForm({
   const [openedOn] = useState(() => new Date());
   const {min: minDate, max: maxDate} = bookableDateRange(openedOn);
   const [date, setDate] = useState<Date | null>(() => {
+    if (initialDate && !preferredDateProblem(initialDate, openedOn)) return fromDbDate(initialDate);
     // Start from the booked day, or tomorrow when that day has passed.
     const booked =
       booking.preferred_date >= minDate ? booking.preferred_date : dbDateAfter(openedOn, 1);
     return fromDbDate(booked);
   });
-  const [city, setCity] = useState<ShowroomCity>(booking.showroom_city);
+  const [city, setCity] = useState<ShowroomCity>(initialCity ?? booking.showroom_city);
   const [error, setError] = useState<string | null>(null);
   const dateInputId = `reschedule-${booking.booking_id}-date`;
   const cityLabelId = `reschedule-${booking.booking_id}-city`;
@@ -91,7 +99,7 @@ export function RescheduleForm({
         disabled={isBusy}
         className="mt-2 flex h-11 w-full items-center justify-center rounded-2xl text-[14px] font-semibold text-ink-secondary transition-colors hover:text-ink-primary disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
       >
-        Keep current date
+        {keepLabel}
       </button>
     </form>
   );
