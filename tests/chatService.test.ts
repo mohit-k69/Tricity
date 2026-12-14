@@ -72,15 +72,15 @@ test('headers: always apikey + JSON; Bearer is the user token, else the publisha
 });
 
 test('history: only the last turns, failed replies left out', () => {
-  const turns: ChatTurn[] = Array.from({length: 12}, (_, i) => ({
+  const turns: ChatTurn[] = Array.from({length: 20}, (_, i) => ({
     role: i % 2 ? 'assistant' : 'user',
     content: `turn ${i}`,
   }));
   const recent = recentHistory(turns);
-  assert.equal(MAX_HISTORY_TURNS, 8);
-  assert.equal(recent.length, 8);
+  assert.equal(MAX_HISTORY_TURNS, 16);
+  assert.equal(recent.length, 16);
   assert.equal(recent[0].content, 'turn 4');
-  assert.equal(recent.at(-1)!.content, 'turn 11');
+  assert.equal(recent.at(-1)!.content, 'turn 19');
 
   const messages: ChatMessage[] = [
     {id: '1', role: 'user', text: 'SUVs?'},

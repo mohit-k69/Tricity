@@ -9,7 +9,7 @@ import {
 } from '../types/chat.ts';
 
 /** How many earlier messages go with each question (the newest ones). */
-export const MAX_HISTORY_TURNS = 8;
+export const MAX_HISTORY_TURNS = 16;
 /** Long answers are trimmed in the history to keep requests small. */
 const MAX_TURN_CHARS = 2000;
 /** Retrieval plus generation can take a while; give up after this. */
