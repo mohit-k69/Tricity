@@ -1,52 +1,96 @@
-import {Sparkles} from 'lucide-react';
+import {CalendarClock, CarFront, ChevronRight, Repeat, Sparkles, Wallet} from 'lucide-react';
+import type {LucideIcon} from 'lucide-react';
 
-const SUGGESTIONS = [
-  'SUVs in Mohali',
-  'Cars under ₹8 lakh',
-  'Automatic sedans',
-  'Electric cars',
-] as const;
+/**
+ * The starting options. An option with `prompt` asks Rizz that question in the
+ * chat; one with `comingSoon` only shows a note until its flow is built.
+ */
+type StartOption = {
+  id: string;
+  title: string;
+  hint: string;
+  icon: LucideIcon;
+} & ({prompt: string; comingSoon?: never} | {comingSoon: string; prompt?: never});
 
-/** Rizz's introduction, shown before the first message. */
-const RIZZ_GREETING = {
-  title: "Hi, I'm Rizz",
-  role: "Tricity AutoHub's AI buying advisor",
-  description: [
-    'I compare cars across Chandigarh, Mohali and Panchkula, and explain our financing, trade-in and warranty policies.',
-    "When one catches your eye, I'll help you book a test drive.",
-  ],
-} as const;
+const START_OPTIONS: readonly StartOption[] = [
+  {
+    id: 'car-discovery',
+    title: 'Start car discovery journey',
+    hint: 'Find the right car for you',
+    icon: CarFront,
+    prompt: 'Help me find the right car',
+  },
+  {
+    id: 'manage-appointments',
+    title: 'Manage appointments',
+    hint: 'Book, cancel or reschedule',
+    icon: CalendarClock,
+    comingSoon: 'Managing appointments here is coming soon.',
+  },
+  {
+    id: 'trade-in',
+    title: 'Value my trade-in',
+    hint: 'See how trade-in works',
+    icon: Repeat,
+    prompt: 'How does trade-in work?',
+  },
+  {
+    id: 'financing',
+    title: 'Financing & offers',
+    hint: 'EMIs, loans and deals',
+    icon: Wallet,
+    prompt: 'What financing options do you offer?',
+  },
+];
 
-/** Greeting and suggestion chips shown before the first message. */
-export function ChatEmptyState({onPickSuggestion}: {onPickSuggestion: (text: string) => void}) {
+/** Rizz's minimal greeting and starting options, shown before the first message. */
+export function ChatEmptyState({
+  onPickSuggestion,
+  onShowMessage,
+}: {
+  onPickSuggestion: (text: string) => void;
+  onShowMessage: (text: string) => void;
+}) {
   return (
     <div className="animate-fade-up flex flex-col items-center text-center">
       <div
         aria-hidden="true"
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-pill text-brand"
+        className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-pill text-brand"
       >
-        <Sparkles className="h-[22px] w-[22px]" strokeWidth={1.75} />
+        <Sparkles className="h-6 w-6" strokeWidth={1.75} />
       </div>
-      <h1 className="mt-4 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-ink-primary">
-        {RIZZ_GREETING.title}
+      <h1 className="mt-4 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink-primary">
+        Hi, I&rsquo;m Rizz
       </h1>
-      <p className="mt-1 text-[13.5px] font-medium text-brand">{RIZZ_GREETING.role}</p>
-      <p className="mt-2 max-w-[300px] text-pretty text-[14px] leading-relaxed text-ink-secondary">
-        {RIZZ_GREETING.description.join(' ')}
-      </p>
+      <p className="mt-1 text-[14px] text-ink-secondary">How can I help you today?</p>
 
-      <div className="mt-6 grid w-full grid-cols-2 gap-2.5">
-        {SUGGESTIONS.map((suggestion) => (
-          <button
-            key={suggestion}
-            type="button"
-            onClick={() => onPickSuggestion(suggestion)}
-            className="min-h-[48px] rounded-2xl border border-border-subtle bg-white px-3 py-2.5 text-left text-[13.5px] font-medium leading-snug text-ink-primary transition-all duration-150 hover:border-border-hover hover:bg-surface-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
-          >
-            {suggestion}
-          </button>
+      <ul className="mt-7 flex w-full flex-col gap-2.5">
+        {START_OPTIONS.map((option) => (
+          <li key={option.id}>
+            <button
+              type="button"
+              onClick={() =>
+                option.prompt !== undefined
+                  ? onPickSuggestion(option.prompt)
+                  : onShowMessage(option.comingSoon)
+              }
+              className="flex w-full items-center gap-3 rounded-2xl border border-border-subtle bg-white px-3.5 py-3 text-left transition-all duration-150 hover:border-border-hover hover:bg-surface-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-pill text-brand"
+              >
+                <option.icon className="h-5 w-5" strokeWidth={1.75} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[14.5px] font-medium text-ink-primary">{option.title}</span>
+                <span className="text-[12.5px] text-ink-secondary">{option.hint}</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-secondary" />
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

@@ -79,7 +79,7 @@ export function RizzAiScreen({
             ) : null}
           </ol>
         ) : (
-          <ChatEmptyState onPickSuggestion={onSendMessage} />
+          <ChatEmptyState onPickSuggestion={onSendMessage} onShowMessage={onShowMessage} />
         )}
       </main>
 
