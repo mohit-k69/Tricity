@@ -1,49 +1,28 @@
-import {CalendarClock, CarFront, ChevronRight, Repeat, Sparkles, Wallet} from 'lucide-react';
-import type {LucideIcon} from 'lucide-react';
+import {Sparkles} from 'lucide-react';
 
 /**
  * The starting options. An option with `prompt` asks Rizz that question in the
  * chat; one with `comingSoon` only shows a note until its flow is built.
  */
-type StartOption = {
-  id: string;
-  title: string;
-  hint: string;
-  icon: LucideIcon;
-} & ({prompt: string; comingSoon?: never} | {comingSoon: string; prompt?: never});
+type StartOption = {id: string; label: string} & (
+  {prompt: string; comingSoon?: never} | {comingSoon: string; prompt?: never}
+);
 
 const START_OPTIONS: readonly StartOption[] = [
+  // Split by hand: it can't fit on one line within 35% of the chat width, and a
+  // hand-made break lets the button shrink to its text.
+  {id: 'car-journey', label: 'Begin your\ncar journey', prompt: 'Help me find the right car'},
   {
-    id: 'car-discovery',
-    title: 'Start car discovery journey',
-    hint: 'Find the right car for you',
-    icon: CarFront,
-    prompt: 'Help me find the right car',
-  },
-  {
-    id: 'manage-appointments',
-    title: 'Manage appointments',
-    hint: 'Book, cancel or reschedule',
-    icon: CalendarClock,
-    comingSoon: 'Managing appointments here is coming soon.',
-  },
-  {
-    id: 'trade-in',
-    title: 'Value my trade-in',
-    hint: 'See how trade-in works',
-    icon: Repeat,
-    prompt: 'How does trade-in work?',
-  },
-  {
-    id: 'financing',
-    title: 'Financing & offers',
-    hint: 'EMIs, loans and deals',
-    icon: Wallet,
-    prompt: 'What financing options do you offer?',
+    id: 'manage-bookings',
+    label: 'Manage Bookings',
+    comingSoon: 'Managing bookings here is coming soon.',
   },
 ];
 
-/** Rizz's minimal greeting and starting options, shown before the first message. */
+/**
+ * Shown before the first message: Rizz's greeting in the middle, and two small
+ * starting options at the bottom left, just above the message box.
+ */
 export function ChatEmptyState({
   onPickSuggestion,
   onShowMessage,
@@ -52,21 +31,25 @@ export function ChatEmptyState({
   onShowMessage: (text: string) => void;
 }) {
   return (
-    <div className="animate-fade-up flex flex-col items-center text-center">
-      <div
-        aria-hidden="true"
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-pill text-brand"
-      >
-        <Sparkles className="h-6 w-6" strokeWidth={1.75} />
+    <div className="animate-fade-up flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <div
+          aria-hidden="true"
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-pill text-brand"
+        >
+          <Sparkles className="h-6 w-6" strokeWidth={1.75} />
+        </div>
+        <h1 className="mt-4 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink-primary">
+          Hi, I&rsquo;m Rizz
+        </h1>
+        <p className="mt-1 text-[14px] text-ink-secondary">How can I help you today?</p>
       </div>
-      <h1 className="mt-4 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink-primary">
-        Hi, I&rsquo;m Rizz
-      </h1>
-      <p className="mt-1 text-[14px] text-ink-secondary">How can I help you today?</p>
 
-      <ul className="mt-7 flex w-full flex-col gap-2.5">
+      <ul aria-label="Get started" className="mt-6 flex flex-col items-start gap-2">
         {START_OPTIONS.map((option) => (
-          <li key={option.id}>
+          // The list sits inside the chat's 16px side padding, so 35% + 10px
+          // keeps each option just under 35% of the full chat width.
+          <li key={option.id} className="max-w-[calc(35%+10px)]">
             <button
               type="button"
               onClick={() =>
@@ -74,19 +57,9 @@ export function ChatEmptyState({
                   ? onPickSuggestion(option.prompt)
                   : onShowMessage(option.comingSoon)
               }
-              className="flex w-full items-center gap-3 rounded-2xl border border-border-subtle bg-white px-3.5 py-3 text-left transition-all duration-150 hover:border-border-hover hover:bg-surface-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+              className="rounded-[18px] border border-border-subtle bg-white px-3 py-2 text-left whitespace-pre-line text-[12.5px] font-medium leading-snug text-ink-primary shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-150 hover:border-border-hover hover:bg-surface-hover active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-pill text-brand"
-              >
-                <option.icon className="h-5 w-5" strokeWidth={1.75} />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[14.5px] font-medium text-ink-primary">{option.title}</span>
-                <span className="text-[12.5px] text-ink-secondary">{option.hint}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-secondary" />
+              {option.label}
             </button>
           </li>
         ))}
