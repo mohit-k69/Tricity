@@ -43,6 +43,8 @@ export interface ChatBookingAction {
   showroomCity?: ShowroomCity;
   /** The customer's words for which booking ("the Creta", "Friday's"). */
   bookingHint?: string;
+  /** A Booking ID the customer gave, e.g. "TD-1A2B3C4D". */
+  bookingRef?: string;
 }
 
 /** A parsed reply from `functions/v1/chat`. */
@@ -65,6 +67,12 @@ export type ChatMessage =
       cars: Car[];
       citations: ChatCitation[];
       bookingAction?: ChatBookingAction;
+      /**
+       * What happened in the booking panel, e.g. "Booking confirmed: TD-1A2B3C4D,
+       * Honda Amaze, Sat 19 Dec, Chandigarh". Sent back as history so Rizz
+       * knows the Booking ID later.
+       */
+      bookingOutcome?: string;
     } & ChatReplySections)
   /** A failed reply: shown inline with a retry button, never sent as history. */
   | {id: string; role: 'error'; text: string; question: string};

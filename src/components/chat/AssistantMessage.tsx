@@ -24,6 +24,7 @@ export function AssistantMessage({
   messageId,
   onBookTestDrive,
   onShowMessage,
+  onBookingOutcome,
 }: ChatReplySections & {
   text: string;
   cars: readonly Car[];
@@ -33,6 +34,7 @@ export function AssistantMessage({
   messageId: string;
   onBookTestDrive: (car: Car) => void;
   onShowMessage: (text: string, tone?: 'success') => void;
+  onBookingOutcome: (outcome: string) => void;
 }) {
   const layout = assistantLayout({text, intro, followUp, hasCars: cars.length > 0});
 
@@ -79,6 +81,7 @@ export function AssistantMessage({
             action={bookingAction}
             panelId={`booking-${messageId}`}
             onShowMessage={onShowMessage}
+            onOutcome={onBookingOutcome}
           />
         ) : null}
 

@@ -85,5 +85,19 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
     [ask, messagesRef],
   );
 
-  return {messages, isReplying, sendMessage, retry};
+  /**
+   * Remembers what happened in a reply's booking panel (e.g. the new Booking
+   * ID), so it goes back to Rizz as history on the next question.
+   */
+  const recordBookingOutcome = useCallback((messageId: string, outcome: string) => {
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === messageId && message.role === 'assistant'
+          ? {...message, bookingOutcome: outcome}
+          : message,
+      ),
+    );
+  }, []);
+
+  return {messages, isReplying, sendMessage, retry, recordBookingOutcome};
 }

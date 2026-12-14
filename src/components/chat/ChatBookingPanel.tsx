@@ -7,15 +7,41 @@ import type {ChatBookingAction} from '../../types/chat';
 import {userMessage} from '../../types/errors';
 import {isValidEmail, validatePassword} from '../../utils/authValidation';
 import {formatBookingDate} from '../../utils/bookingRules';
-import {bookingCarName, matchBooking, upcomingBookings} from '../../utils/chatBooking';
+import {
+  bookingCarName,
+  bookingReference,
+  findByReference,
+  matchBooking,
+  upcomingBookings,
+} from '../../utils/chatBooking';
+import {carFullName} from '../../utils/carFormat';
+import {BookingConfirmation, type ConfirmationKind} from '../booking/BookingConfirmation';
 import {TestDriveForm} from '../booking/BookTestDriveSheet';
 import {RescheduleForm} from '../booking/RescheduleForm';
 import {PrimaryButton} from '../ui/Button';
-import {FieldLabel, FormError} from '../ui/Form';
+import {FormError} from '../ui/Form';
 import {Spinner} from '../ui/Spinner';
 import {fieldClass} from '../ui/styles';
 
 type ShowMessage = (text: string, tone?: 'success') => void;
+
+/** What the panel ended with: a receipt for a saved change, or a short note. */
+type PanelResult =
+  {kind: ConfirmationKind; booking: Booking; carName: string} | {kind: 'note'; text: string};
+
+/** Done-callback shared by the booking and manage steps. */
+type Finish = (result: PanelResult) => void;
+
+const OUTCOME_LABELS: Record<ConfirmationKind, string> = {
+  booked: 'Booking confirmed',
+  rescheduled: 'Booking rescheduled',
+  cancelled: 'Booking cancelled',
+};
+
+/** The history note Rizz gets, e.g. "Booking confirmed: Booking ID TD-1A2B3C4D, …". */
+export function outcomeNote(kind: ConfirmationKind, booking: Booking, carName: string): string {
+  return `${OUTCOME_LABELS[kind]}: Booking ID ${bookingReference(booking.booking_id)}, ${carName}, ${formatBookingDate(booking.preferred_date)}, ${booking.showroom_city} showroom`;
+}
 
 const PANEL_TITLES: Record<ChatBookingAction['type'], string> = {
   book: 'Book your test drive',
@@ -25,7 +51,7 @@ const PANEL_TITLES: Record<ChatBookingAction['type'], string> = {
 };
 
 const SECONDARY_BUTTON =
-  'flex h-11 w-full items-center justify-center rounded-2xl text-[14px] font-semibold text-ink-secondary transition-colors hover:text-ink-primary disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25';
+  'flex h-9 w-full items-center justify-center rounded-2xl text-[14px] font-semibold text-ink-secondary transition-colors hover:text-ink-primary disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25';
 
 /**
  * Shown under a Rizz reply when the customer asks, in their own words, to
@@ -38,45 +64,65 @@ export function ChatBookingPanel({
   action,
   panelId,
   onShowMessage,
+  onOutcome,
 }: {
   action: ChatBookingAction;
   /** Unique per message, for field ids. */
   panelId: string;
   onShowMessage: ShowMessage;
+  /** Tells the chat what happened, so Rizz knows the Booking ID later. */
+  onOutcome: (outcome: string) => void;
 }) {
   const auth = useAuth();
-  const [done, setDone] = useState<string | null>(null);
+  const [result, setResult] = useState<PanelResult | null>(null);
   const titleId = `${panelId}-title`;
 
-  const finish = (text: string) => {
-    setDone(text);
-    onShowMessage(text, 'success');
+  const finish: Finish = (next) => {
+    setResult(next);
+    if (next.kind === 'note') {
+      onShowMessage(next.text, 'success');
+      return;
+    }
+    onShowMessage(`${OUTCOME_LABELS[next.kind]}`, 'success');
+    onOutcome(outcomeNote(next.kind, next.booking, next.carName));
   };
+
+  // A saved change ends as a receipt card in place of the panel.
+  if (result && result.kind !== 'note') {
+    return (
+      <BookingConfirmation
+        booking={result.booking}
+        carName={result.carName}
+        kind={result.kind}
+        className="mt-3"
+      />
+    );
+  }
 
   return (
     <section
       aria-labelledby={titleId}
-      className="animate-fade-up mt-3 rounded-2xl border border-border-hairline bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+      className="animate-fade-up mt-3 rounded-2xl border border-border-hairline bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
     >
       <h3
         id={titleId}
-        className="flex items-center gap-2 text-[14.5px] font-semibold text-ink-primary"
+        className="flex items-center gap-2 text-[14px] font-semibold text-ink-primary"
       >
         <CalendarCheck className="h-4 w-4 text-brand" strokeWidth={2} aria-hidden="true" />
         {PANEL_TITLES[action.type]}
       </h3>
 
-      {done ? (
+      {result ? (
         <p
           role="status"
-          className="mt-2.5 flex items-start gap-2 text-[13.5px] leading-snug text-ink-primary"
+          className="mt-2 flex items-start gap-2 text-[13.5px] leading-snug text-ink-primary"
         >
           <CheckCircle2
             className="mt-px h-4 w-4 shrink-0 text-success"
             strokeWidth={2}
             aria-hidden="true"
           />
-          {done}
+          {result.text}
         </p>
       ) : !auth.isReady ? (
         <div className="mt-3 flex justify-center text-ink-secondary">
@@ -91,10 +137,8 @@ export function ChatBookingPanel({
           initialDate={action.preferredDate}
           initialCity={action.showroomCity}
           compact
-          onBooked={(date) =>
-            finish(
-              `Test drive booked: ${bookingCarName(action.car)} on ${formatBookingDate(date)}.`,
-            )
+          onBooked={(booking) =>
+            finish({kind: 'booked', booking, carName: carFullName(action.car!)})
           }
         />
       ) : (
@@ -149,14 +193,14 @@ function ChatSignIn({auth, idPrefix}: {auth: AuthState; idPrefix: string}) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="mt-1">
-      <p className="text-[13px] leading-snug text-ink-secondary">
+    <form onSubmit={handleSubmit} noValidate className="mt-0.5">
+      <p className="text-[12.5px] leading-snug text-ink-secondary">
         Sign in to continue. New here? This creates your account.
       </p>
 
-      <FieldLabel htmlFor={`${idPrefix}-email`} className="mt-3">
+      <label htmlFor={`${idPrefix}-email`} className="sr-only">
         Email
-      </FieldLabel>
+      </label>
       <input
         id={`${idPrefix}-email`}
         ref={emailRef}
@@ -166,18 +210,18 @@ function ChatSignIn({auth, idPrefix}: {auth: AuthState; idPrefix: string}) {
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="name@example.com"
+        placeholder="Email"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
         disabled={isBusy}
         aria-describedby={errorId}
-        className={`mt-1.5 ${fieldClass(error !== null && !isValidEmail(email))}`}
+        className={`mt-2 ${fieldClass(error !== null && !isValidEmail(email), 'w-full px-3', 'compact')}`}
       />
 
-      <FieldLabel htmlFor={`${idPrefix}-password`} className="mt-3">
+      <label htmlFor={`${idPrefix}-password`} className="sr-only">
         Password
-      </FieldLabel>
-      <div className="relative mt-1.5">
+      </label>
+      <div className="relative mt-2">
         <input
           id={`${idPrefix}-password`}
           ref={passwordRef}
@@ -187,42 +231,48 @@ function ChatSignIn({auth, idPrefix}: {auth: AuthState; idPrefix: string}) {
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
+          placeholder="Password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           disabled={isBusy}
           aria-describedby={`${noteId} ${errorId}`}
-          className={fieldClass(error !== null && isValidEmail(email), 'w-full pl-4 pr-12')}
+          className={fieldClass(
+            error !== null && isValidEmail(email),
+            'w-full pl-3 pr-10',
+            'compact',
+          )}
         />
         <button
           type="button"
           onClick={() => setIsPasswordVisible((visible) => !visible)}
           aria-label={isPasswordVisible ? 'Hide password' : 'Show password'}
           aria-pressed={isPasswordVisible}
-          className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+          className="absolute right-0.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
         >
           {isPasswordVisible ? (
-            <EyeOff className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+            <EyeOff className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           ) : (
-            <Eye className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+            <Eye className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           )}
         </button>
       </div>
-      <p
-        id={noteId}
-        className="mt-2 flex items-start gap-1.5 text-[12px] leading-snug text-ink-secondary"
-      >
-        <Lock className="mt-px h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-        Your password goes only to our secure sign-in. Rizz never sees it, and it isn&rsquo;t saved
-        in this chat.
-      </p>
 
-      <FormError id={errorId} message={error} />
-      <PrimaryButton isBusy={isBusy} className="mt-4">
+      <FormError id={errorId} message={error} spacing="mt-2" />
+      <PrimaryButton isBusy={isBusy} size="compact" className="mt-2.5">
         Sign in and continue
       </PrimaryButton>
+      <p
+        id={noteId}
+        className="mt-2 flex items-center justify-center gap-1 text-[11.5px] text-ink-secondary"
+      >
+        <Lock className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+        Secure sign-in. Rizz never sees your password.
+      </p>
     </form>
   );
 }
+
+const refOf = (booking: Booking) => bookingReference(booking.booking_id);
 
 /** Reschedule, cancel or list the signed-in customer's own upcoming test drives. */
 function ManageBookings({
@@ -234,7 +284,7 @@ function ManageBookings({
   action: ChatBookingAction;
   userId: string;
   idPrefix: string;
-  onDone: (text: string) => void;
+  onDone: Finish;
 }) {
   const {data, isPending, isError, refetch} = useMyBookings(userId);
   const {update} = useBookingMutations(userId);
@@ -270,20 +320,43 @@ function ManageBookings({
   const label = (booking: Booking) =>
     `${bookingCarName(carOf(booking))} · ${formatBookingDate(booking.preferred_date)} · ${booking.showroom_city}`;
 
-  if (upcoming.length === 0) {
+  // A Booking ID the customer quoted, looked up in their own bookings only.
+  const quoted = findByReference(data.bookings, action.bookingRef);
+  const quotedMissing = Boolean(action.bookingRef) && !quoted;
+
+  if (quoted && action.type !== 'view' && quoted.status === 'cancelled') {
     return (
       <p className="mt-2 text-[13.5px] leading-snug text-ink-secondary">
-        You don&rsquo;t have any upcoming test drives. Tap Book Test Drive on a car to book one.
+        Booking {refOf(quoted)} for {bookingCarName(carOf(quoted))} is already cancelled.
+      </p>
+    );
+  }
+
+  if (upcoming.length === 0 && !quoted) {
+    return (
+      <p className="mt-2 text-[13.5px] leading-snug text-ink-secondary">
+        {quotedMissing
+          ? `We couldn't find Booking ID ${action.bookingRef} in your account, and you have no upcoming test drives.`
+          : "You don't have any upcoming test drives. Tap Book Test Drive on a car to book one."}
       </p>
     );
   }
 
   if (action.type === 'view') {
+    const shown = quoted ? [quoted] : upcoming;
     return (
       <ul className="mt-2 flex flex-col gap-1.5">
-        {upcoming.map((booking) => (
-          <li key={booking.booking_id} className="text-[13.5px] text-ink-primary">
+        {quotedMissing ? (
+          <li className="text-[12.5px] text-ink-secondary">
+            No booking {action.bookingRef} in your account. Your upcoming test drives:
+          </li>
+        ) : null}
+        {shown.map((booking) => (
+          <li key={booking.booking_id} className="text-[13px] leading-snug text-ink-primary">
+            <span className="font-mono text-[12.5px] font-semibold">{refOf(booking)}</span>
+            {' · '}
             {label(booking)}
+            {booking.status === 'cancelled' ? ' · Cancelled' : ''}
           </li>
         ))}
       </ul>
@@ -292,20 +365,28 @@ function ManageBookings({
 
   const selected =
     upcoming.find((booking) => booking.booking_id === chosenId) ??
-    (chosenId === null ? matchBooking(upcoming, data.cars, action.bookingHint) : null);
+    (chosenId === null
+      ? (quoted ?? (quotedMissing ? null : matchBooking(upcoming, data.cars, action.bookingHint)))
+      : null);
 
   if (!selected) {
     return (
       <fieldset className="mt-2">
-        <legend className="text-[13px] text-ink-secondary">Which test drive?</legend>
-        <div className="mt-2 flex flex-col gap-2">
+        <legend className="text-[12.5px] text-ink-secondary">
+          {quotedMissing
+            ? `We couldn't find ${action.bookingRef} in your account. Which test drive?`
+            : 'Which test drive?'}
+        </legend>
+        <div className="mt-2 flex flex-col gap-1.5">
           {upcoming.map((booking) => (
             <button
               key={booking.booking_id}
               type="button"
               onClick={() => setChosenId(booking.booking_id)}
-              className="rounded-2xl border border-border-subtle px-3.5 py-2.5 text-left text-[13.5px] text-ink-primary transition-colors hover:border-border-hover hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
+              className="rounded-xl border border-border-subtle px-3 py-2 text-left text-[13px] text-ink-primary transition-colors hover:border-border-hover hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25"
             >
+              <span className="font-mono text-[12px] font-semibold">{refOf(booking)}</span>
+              {' · '}
               {label(booking)}
             </button>
           ))}
@@ -316,11 +397,18 @@ function ManageBookings({
 
   const carName = bookingCarName(carOf(selected));
   const canGoBack = upcoming.length > 1;
+  const heading = (
+    <p className="mt-1.5 text-[13px] text-ink-primary">
+      <span className="font-mono text-[12.5px] font-semibold">{refOf(selected)}</span>
+      {' · '}
+      {label(selected)}
+    </p>
+  );
 
   if (action.type === 'reschedule') {
     return (
-      <div className="mt-1">
-        <p className="mt-1 text-[13.5px] text-ink-primary">{label(selected)}</p>
+      <div>
+        {heading}
         <RescheduleForm
           booking={selected}
           isBusy={update.isPending}
@@ -328,14 +416,14 @@ function ManageBookings({
           initialCity={action.showroomCity}
           keepLabel={canGoBack ? 'Choose a different test drive' : 'Keep current date'}
           onCancel={() =>
-            canGoBack ? setChosenId('') : onDone(`Kept your test drive for ${carName} as it is.`)
+            canGoBack
+              ? setChosenId('')
+              : onDone({kind: 'note', text: `Kept your test drive for ${carName} as it is.`})
           }
           onSubmit={async (updates) => {
             try {
-              await update.mutateAsync({bookingId: selected.booking_id, updates});
-              onDone(
-                `Rescheduled: ${carName} on ${formatBookingDate(updates.preferred_date)} at ${updates.showroom_city}.`,
-              );
+              const booking = await update.mutateAsync({bookingId: selected.booking_id, updates});
+              onDone({kind: 'rescheduled', booking, carName});
               return null;
             } catch (caught) {
               return userMessage(caught, BOOKING_FALLBACK_MESSAGE);
@@ -350,27 +438,27 @@ function ManageBookings({
   const handleCancel = async () => {
     setError(null);
     try {
-      await update.mutateAsync({bookingId: selected.booking_id, updates: {status: 'cancelled'}});
-      onDone(
-        `Cancelled your test drive for ${carName} on ${formatBookingDate(selected.preferred_date)}.`,
-      );
+      const booking = await update.mutateAsync({
+        bookingId: selected.booking_id,
+        updates: {status: 'cancelled'},
+      });
+      onDone({kind: 'cancelled', booking, carName});
     } catch (caught) {
       setError(userMessage(caught, BOOKING_FALLBACK_MESSAGE));
     }
   };
 
   return (
-    <div className="mt-2">
-      <p className="text-[13.5px] leading-snug text-ink-primary">
-        Cancel your test drive for <strong className="font-semibold">{carName}</strong> on{' '}
-        {formatBookingDate(selected.preferred_date)} at {selected.showroom_city}?
-      </p>
-      <FormError id={errorId} message={error} />
+    <div>
+      {heading}
+      <p className="mt-1 text-[13px] leading-snug text-ink-secondary">Cancel this test drive?</p>
+      <FormError id={errorId} message={error} spacing="mt-2" />
       <PrimaryButton
         type="button"
+        size="compact"
         isBusy={update.isPending}
         onClick={() => void handleCancel()}
-        className="mt-3"
+        className="mt-2.5"
       >
         Yes, cancel it
       </PrimaryButton>
@@ -378,9 +466,11 @@ function ManageBookings({
         type="button"
         disabled={update.isPending}
         onClick={() =>
-          canGoBack ? setChosenId('') : onDone(`Kept your test drive for ${carName}.`)
+          canGoBack
+            ? setChosenId('')
+            : onDone({kind: 'note', text: `Kept your test drive for ${carName}.`})
         }
-        className={`mt-2 ${SECONDARY_BUTTON}`}
+        className={`mt-1 ${SECONDARY_BUTTON}`}
       >
         {canGoBack ? 'Choose a different test drive' : 'Keep it'}
       </button>

@@ -61,6 +61,7 @@ function onScreenNote(message: Extract<ChatMessage, {role: 'assistant'}>): strin
     notes.push(`[Cars shown: ${cars.join('; ')}]`);
   }
   if (message.bookingAction) notes.push(`[Booking panel shown: ${message.bookingAction.type}]`);
+  if (message.bookingOutcome) notes.push(`[${message.bookingOutcome}]`);
   return notes.length > 0 ? `\n\n${notes.join('\n')}` : '';
 }
 
@@ -194,6 +195,9 @@ function replySections(
   return {text: joinParagraphs(intro, below), intro, followUp: below};
 }
 
+/** Shown above a booking panel when Rizz sent no words of its own. */
+export const BOOKING_PANEL_INTRO = 'Sure, you can do that right here.';
+
 const DB_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A booking request as the backend sent it, before its car is looked up. */
@@ -221,6 +225,8 @@ export function toBookingAction(raw: unknown): RawBookingAction | undefined {
   if (matchedCity) action.showroomCity = matchedCity;
   const hint = firstString(raw, ['booking_hint', 'bookingHint']);
   if (hint) action.bookingHint = hint.slice(0, 80);
+  const ref = firstString(raw, ['booking_id', 'bookingId', 'booking_ref']);
+  if (ref && /^[a-z0-9 -]{6,20}$/i.test(ref)) action.bookingRef = ref.toUpperCase();
   return action;
 }
 
@@ -422,14 +428,15 @@ export function createChatService({
       const {bookingAction: rawAction, ...parsed} = parseChatResponse(body);
       const cars = await withLiveCars(parsed.cars, lookupCars);
       const bookingAction = await resolveBookingAction(rawAction, cars, lookupCars);
+      if (bookingAction) {
+        // A booking request shows only the booking panel: no car cards, which
+        // would repeat the car and offer a second Book Test Drive button.
+        const text = parsed.text || BOOKING_PANEL_INTRO;
+        return {text, citations: parsed.citations, cars: [], bookingAction};
+      }
       if (!parsed.text && cars.length === 0)
         throw new ChatError('empty', CHAT_ERROR_MESSAGES.empty);
-      return {
-        ...parsed,
-        text: parsed.text || FALLBACK_CARS_INTRO,
-        cars,
-        ...(bookingAction ? {bookingAction} : {}),
-      };
+      return {...parsed, text: parsed.text || FALLBACK_CARS_INTRO, cars};
     },
   };
 }

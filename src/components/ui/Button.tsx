@@ -10,6 +10,7 @@ export function PrimaryButton({
   type = 'submit',
   onClick,
   className = '',
+  size = 'regular',
 }: {
   children: ReactNode;
   isBusy?: boolean;
@@ -18,13 +19,15 @@ export function PrimaryButton({
   onClick?: () => void;
   /** Spacing from the content above, e.g. "mt-4". */
   className?: string;
+  /** 'compact' is shorter, for forms inside the chat. */
+  size?: 'regular' | 'compact';
 }) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled || isBusy}
-      className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-brand text-[15px] font-semibold text-white transition-all duration-150 hover:bg-brand/90 active:scale-[0.99] disabled:bg-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 ${className}`}
+      className={`flex ${size === 'compact' ? 'h-10 rounded-xl text-[14px]' : 'h-[52px] rounded-2xl text-[15px]'} w-full items-center justify-center gap-2 bg-brand font-semibold text-white transition-all duration-150 hover:bg-brand/90 active:scale-[0.99] disabled:bg-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 ${className}`}
     >
       {isBusy ? <Spinner /> : null}
       {children}

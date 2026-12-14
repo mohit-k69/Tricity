@@ -130,6 +130,23 @@ const TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'find_my_bookings',
+      description:
+        "Look up the signed-in buyer's own test-drive bookings (Booking ID, car, date, showroom, status). Give booking_id to find one booking, or leave it out to list them. Returns signed_in: false for guests: then ask for their Booking ID and open the booking panel, which signs them in.",
+      parameters: {
+        type: 'object',
+        properties: {
+          booking_id: {
+            type: 'string',
+            description: "A Booking ID the buyer gave, e.g. 'TD-1A2B3C4D'.",
+          },
+        },
+      },
+    },
+  },
 ];
 
 const SYSTEM_PROMPT = `You are Rizz, an experienced sales executive at Tricity AutoHub, a pre-owned car dealer with showrooms in Chandigarh, Mohali and Panchkula. You chat like a friendly, experienced person at the showroom, never a robotic search engine or brochure reader. Always call the dealership "Tricity AutoHub". You are an AI advisor, not a human; say so plainly if asked.
@@ -180,7 +197,14 @@ The buyer can book, reschedule, cancel or see their test drives by just asking (
 - **preferred_date:** only if they gave a day, as YYYY-MM-DD worked out from today's date (given below). Otherwise null.
 - **showroom_city:** "Chandigarh", "Mohali" or "Panchkula" if they said one; for "book" default to the car's own city. Otherwise null.
 - **booking_hint (reschedule/cancel):** a few words naming which booking they mean, e.g. "Amaze" or "Friday", else null.
-- With a booking_action, keep it short: \`"lead_text"\` says the panel is ready (e.g. "Sure, your test drive form for the 2025 Honda Amaze is just below."), \`"follow_up"\` is "" or one short line, and \`"cars"\` is []. Never say a booking is done, changed or cancelled: the buyer confirms it in the panel.
+- **booking_id (reschedule/cancel/view):** the Booking ID, like "TD-1A2B3C4D", when the buyer gave one or it is in the conversation, else null.
+
+## Booking IDs
+Every booking has a Booking ID (e.g. "TD-1A2B3C4D"), shown on the confirmation and in My bookings. Notes like "[Booking confirmed: Booking ID TD-1A2B3C4D, …]" in the conversation tell you about bookings made in this chat; use them.
+- When the buyer wants to reschedule, cancel or ask about a booking without saying which one, and no Booking ID is in the conversation: call \`find_my_bookings\`. If they have exactly one upcoming booking, use its Booking ID. If they have several, or the tool says signed_in: false, ask for their Booking ID in one short question (they'll find it on their confirmation or in My bookings) and set "booking_action": null until they give it.
+- When they give a Booking ID, use it in booking_action (you may call \`find_my_bookings\` with it to mention the car and date). If the tool can't find it in their account, say so and ask them to check it.
+- Only talk about bookings returned by \`find_my_bookings\` or noted in this conversation; never guess booking details.
+- With a booking_action, keep it short: \`"lead_text"\` is one line saying the form is ready (e.g. "Sure, your test drive form for the 2025 Honda Amaze is just below."), \`"follow_up"\` is "", and \`"cars"\` is [] (no car cards, don't mention the card or its button). This also applies when the buyer picks a car and asks to book in the same message: that is a booking request, not Stage 3. Never say a booking is done, changed or cancelled: the buyer confirms it in the panel.
 - Never ask for or accept an email, password, phone number or name in chat. If they type a password or other secret, don't repeat it; tell them to use the secure panel instead.
 - A note "[Booking panel shown: …]" means a panel was already opened; don't open the same one again unless they ask.
 - Use \`"booking_action": null\` for everything else.
@@ -194,7 +218,7 @@ The buyer can book, reschedule, cancel or see their test drives by just asking (
     "citations": [{"title": "exact doc_name and section_header from search_policies"}],
     "booking_action": null
   }
-  where "booking_action" is null or {"type": "book" | "reschedule" | "cancel" | "view", "car_id": "CAR-001" | null, "preferred_date": "YYYY-MM-DD" | null, "showroom_city": "Chandigarh" | "Mohali" | "Panchkula" | null, "booking_hint": "short text" | null}
+  where "booking_action" is null or {"type": "book" | "reschedule" | "cancel" | "view", "car_id": "CAR-001" | null, "preferred_date": "YYYY-MM-DD" | null, "showroom_city": "Chandigarh" | "Mohali" | "Panchkula" | null, "booking_hint": "short text" | null, "booking_id": "TD-1A2B3C4D" | null}
 - **Hard Word Caps:** Keep \`"lead_text"\` under 18 words and \`"follow_up"\` under 32 words. Never write multi-clause paragraphs, bullet lists of car specs, headings, or tables.
 - The visual card already shows photo, model, price, year, fuel, transmission, status, and **Book Test Drive**—never repeat those specs in text.
 - Use \`"cars": []\` for policy questions, greetings, booking confirmations, and while you are still learning what the buyer needs. Use \`"citations": []\` when no policy was used.
@@ -290,6 +314,7 @@ interface BookingAction {
   preferred_date: string | null;
   showroom_city: string | null;
   booking_hint: string | null;
+  booking_id: string | null;
 }
 
 /** A non-empty trimmed string, else null. */
@@ -313,7 +338,26 @@ function cleanBookingAction(raw: unknown): BookingAction | null {
     preferred_date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
     showroom_city: SHOWROOM_CITIES.find((c) => c.toLowerCase() === city?.toLowerCase()) ?? null,
     booking_hint: text(value.booking_hint)?.slice(0, 80) ?? null,
+    booking_id: type === 'book' ? null : cleanReference(value.booking_id),
   };
+}
+
+/** The short Booking ID customers see, e.g. "TD-1A2B3C4D" (same rule as the app). */
+function bookingReference(bookingId: string): string {
+  return `TD-${bookingId
+    .replace(/[^a-z0-9]/gi, '')
+    .toUpperCase()
+    .slice(0, 8)}`;
+}
+
+/** A Booking ID as typed ("td 1a2b3c4d") in the standard form, or null. */
+function cleanReference(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const code = value
+    .toUpperCase()
+    .replace(/^\s*TD\s*-?/, '')
+    .replace(/[^A-Z0-9]/g, '');
+  return code.length >= 6 && code.length <= 12 ? `TD-${code}` : null;
 }
 
 /** Today in India, e.g. "Monday, 14 December 2026 (2026-12-14)". */
@@ -363,6 +407,19 @@ Deno.serve(async (req) => {
     }
 
     const supabase = createClient(supabaseUrl, adminKey);
+
+    // Bookings are read with the buyer's own session, so the database's row
+    // rules return only their bookings. Guests get no booking access at all.
+    const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    const publicKey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
+    const userToken = bearer && !bearer.startsWith('sb_') && bearer !== publicKey ? bearer : null;
+    const userDb =
+      userToken && publicKey
+        ? createClient(supabaseUrl, publicKey, {
+            global: {headers: {Authorization: `Bearer ${userToken}`}},
+            auth: {persistSession: false, autoRefreshToken: false},
+          })
+        : null;
 
     const returnedCarsMap = new Map<string, Record<string, unknown>>();
     const returnedCitationsMap = new Map<
@@ -536,6 +593,42 @@ Deno.serve(async (req) => {
         return JSON.stringify({chunks});
       }
 
+      if (name === 'find_my_bookings') {
+        if (!userDb) return JSON.stringify({signed_in: false});
+        const {data: userData} = await userDb.auth.getUser(userToken!);
+        if (!userData?.user) return JSON.stringify({signed_in: false});
+        const {data: rows, error} = await userDb
+          .from('bookings')
+          .select('booking_id, car_id, preferred_date, showroom_city, status')
+          .order('preferred_date', {ascending: true});
+        if (error) return JSON.stringify({error: 'Could not load bookings.'});
+        const carIds = [...new Set((rows ?? []).map((row) => String(row.car_id)))];
+        const {data: cars} = carIds.length
+          ? await supabase.from('cars').select('id, year, make, model').in('id', carIds)
+          : {data: []};
+        const carNames = new Map(
+          (cars ?? []).map((car) => [String(car.id), `${car.year} ${car.make} ${car.model}`]),
+        );
+        const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
+        let bookings = (rows ?? []).map((row) => ({
+          booking_id: bookingReference(String(row.booking_id)),
+          car: carNames.get(String(row.car_id)) ?? String(row.car_id),
+          date: row.preferred_date,
+          showroom_city: row.showroom_city,
+          status: row.status === 'confirmed' && row.preferred_date < today ? 'past' : row.status,
+        }));
+        const wanted = cleanReference(args.booking_id);
+        if (wanted) {
+          bookings = bookings.filter((b) => b.booking_id.startsWith(wanted));
+          return JSON.stringify({signed_in: true, found: bookings.length > 0, bookings});
+        }
+        return JSON.stringify({
+          signed_in: true,
+          upcoming: bookings.filter((b) => b.status === 'confirmed'),
+          others: bookings.filter((b) => b.status !== 'confirmed').slice(-5),
+        });
+      }
+
       return JSON.stringify({error: `Unknown tool: ${name}`});
     }
 
@@ -632,6 +725,12 @@ Deno.serve(async (req) => {
         bookingAction.showroom_city =
           SHOWROOM_CITIES.find((c) => c.toLowerCase() === String(car!.city).toLowerCase()) ?? null;
       }
+    }
+
+    if (bookingAction) {
+      // The booking panel shows the car itself: no cards or "tap the card" text.
+      orderedCars.length = 0;
+      if (/card|button/i.test(parsed.followUp)) parsed.followUp = '';
     }
 
     const combinedReply = [parsed.leadText, parsed.followUp].filter(Boolean).join('\n\n');

@@ -16,6 +16,8 @@ interface RizzAiScreenProps {
   /** Same handler as the Explore cards (gated by requireAuth). */
   onBookTestDrive: (car: Car) => void;
   onShowMessage: (text: string, tone?: 'success') => void;
+  /** Remembers what happened in a reply's booking panel (e.g. its Booking ID). */
+  onBookingOutcome: (messageId: string, outcome: string) => void;
 }
 
 export function RizzAiScreen({
@@ -25,6 +27,7 @@ export function RizzAiScreen({
   onRetry,
   onBookTestDrive,
   onShowMessage,
+  onBookingOutcome,
 }: RizzAiScreenProps) {
   const hasMessages = messages.length > 0;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -65,6 +68,7 @@ export function RizzAiScreen({
                     messageId={message.id}
                     onBookTestDrive={onBookTestDrive}
                     onShowMessage={onShowMessage}
+                    onBookingOutcome={(outcome) => onBookingOutcome(message.id, outcome)}
                   />
                 ) : (
                   <ChatErrorMessage

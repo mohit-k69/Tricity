@@ -308,6 +308,10 @@ test('booking_action: only well-formed fields are kept', () => {
     toBookingAction({type: 'cancel', preferred_date: 'Friday', showroom_city: 'Delhi'}),
     {type: 'cancel'},
   );
+  assert.deepEqual(toBookingAction({type: 'cancel', booking_id: 'td-1a2b3c4d'}), {
+    type: 'cancel',
+    bookingRef: 'TD-1A2B3C4D',
+  });
   assert.deepEqual(
     parseChatResponse({reply: 'Sure', booking_action: {type: 'view'}}).bookingAction,
     {
@@ -366,4 +370,36 @@ test('history tells Rizz which cars and booking panels were on screen', () => {
         'Two picks\n\n[Cars shown: 2025 Honda Amaze (id CAR-9)]\n[Booking panel shown: view]',
     },
   ]);
+});
+
+test('a booking reply shows only the booking panel, never car cards', async () => {
+  const {fetchImpl} = fakeFetch(() =>
+    json({
+      lead_text: 'Your form is below.',
+      cars: [{id: 'A'}],
+      booking_action: {type: 'book', car_id: 'A'},
+    }),
+  );
+  const reply = await service({
+    fetchImpl,
+    lookupCars: async () => new Map([['A', liveCar('A')]]),
+  }).sendMessage('book a test drive for it', []);
+  assert.deepEqual(reply.cars, []);
+  assert.equal(reply.bookingAction?.car?.id, 'A');
+  assert.equal(reply.text, 'Your form is below.');
+});
+
+test('history carries the Booking ID from a confirmed booking', () => {
+  const messages = [
+    {
+      id: '1',
+      role: 'assistant',
+      text: 'Form below.',
+      citations: [],
+      cars: [],
+      bookingAction: {type: 'book'},
+      bookingOutcome: 'Booking confirmed: Booking ID TD-1A2B3C4D, 2025 Honda Amaze',
+    },
+  ] as ChatMessage[];
+  assert.match(toHistory(messages)[0].content, /\[Booking confirmed: Booking ID TD-1A2B3C4D/);
 });

@@ -89,6 +89,7 @@ export default function App() {
               isReplying={rizzChat.isReplying}
               onSendMessage={rizzChat.sendMessage}
               onRetry={rizzChat.retry}
+              onBookingOutcome={rizzChat.recordBookingOutcome}
               onBookTestDrive={booking.bookTestDrive}
               onShowMessage={showToast}
             />,

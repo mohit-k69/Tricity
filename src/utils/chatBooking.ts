@@ -54,3 +54,30 @@ export function bookingCarName(car: CarLabel | undefined | null): string {
   const name = [car?.make, car?.model].filter(Boolean).join(' ');
   return name || 'your car';
 }
+
+/**
+ * The short Booking ID customers see and quote, e.g. "TD-1A2B3C4D": the
+ * first 8 letters/digits of the database id. Only ever matched against the
+ * customer's own bookings, so it never needs to be unique across everyone.
+ */
+export function bookingReference(bookingId: string): string {
+  const code = bookingId.replace(/[^a-z0-9]/gi, '').toUpperCase();
+  return `TD-${code.slice(0, 8)}`;
+}
+
+/** The booking a customer's typed Booking ID ("td-1a2b3c4d", "1A2B 3C4D") points to. */
+export function findByReference(
+  bookings: readonly Booking[],
+  reference: string | undefined,
+): Booking | null {
+  if (!reference) return null;
+  const wanted = reference
+    .toUpperCase()
+    .replace(/^\s*TD\s*-?/, '')
+    .replace(/[^A-Z0-9]/g, '');
+  if (wanted.length < 6) return null;
+  return (
+    bookings.find((booking) => bookingReference(booking.booking_id).slice(3).startsWith(wanted)) ??
+    null
+  );
+}

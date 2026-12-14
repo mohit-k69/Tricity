@@ -6,6 +6,7 @@ import {BOOKING_FALLBACK_MESSAGE, type Booking} from '../../types/booking';
 import {userMessage} from '../../types/errors';
 import {formatBookingDate} from '../../utils/bookingRules';
 import {carFullName} from '../../utils/carFormat';
+import {bookingReference} from '../../utils/chatBooking';
 import {CarImage} from '../cars/CarImage';
 import {FormError} from '../ui/Form';
 import {Spinner} from '../ui/Spinner';
@@ -64,6 +65,9 @@ export function BookingItem({
             </p>
             <StatusBadge status={booking.status} />
           </div>
+          <p className="mt-0.5 font-mono text-[12px] font-semibold tracking-[0.03em] text-ink-secondary">
+            Booking ID {bookingReference(booking.booking_id)}
+          </p>
           <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-secondary">
             <CalendarDays
               className="h-[13px] w-[13px] shrink-0"

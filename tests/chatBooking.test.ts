@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import type {Booking} from '../src/types/booking.ts';
-import {bookingCarName, matchBooking, upcomingBookings} from '../src/utils/chatBooking.ts';
+import {
+  bookingCarName,
+  bookingReference,
+  findByReference,
+  matchBooking,
+  upcomingBookings,
+} from '../src/utils/chatBooking.ts';
 
 const booking = (id: string, extra: Partial<Booking> = {}): Booking => ({
   booking_id: id,
@@ -50,4 +56,16 @@ test('matching a booking: the only one, or a unique match on the hint', () => {
 test('booking car name', () => {
   assert.equal(bookingCarName({make: 'Honda', model: 'Amaze'}), 'Honda Amaze');
   assert.equal(bookingCarName(undefined), 'your car');
+});
+
+test('Booking ID: a short TD- code from the booking id, found however it is typed', () => {
+  const id = '1a2b3c4d-5e6f-7a8b-9c0d-112233445566';
+  assert.equal(bookingReference(id), 'TD-1A2B3C4D');
+  const list = [booking('9f9f9f9f-0000-0000-0000-000000000000'), booking(id)];
+  for (const typed of ['TD-1A2B3C4D', 'td-1a2b3c4d', 'td 1a2b 3c4d', '1A2B3C4D']) {
+    assert.equal(findByReference(list, typed)?.booking_id, id, typed);
+  }
+  assert.equal(findByReference(list, 'TD-00000000'), null);
+  assert.equal(findByReference(list, 'TD-1A'), null, 'too short to be sure');
+  assert.equal(findByReference(list, undefined), null);
 });
