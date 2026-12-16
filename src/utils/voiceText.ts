@@ -63,10 +63,35 @@ export function chooseVoice<V extends VoiceLike>(voices: readonly V[]): V | null
   return best;
 }
 
-/** One word of a reply and where it starts, for highlighting while it's spoken. */
-export interface SpokenWord {
+/** A piece of a reply and where it starts in the whole text. */
+export interface TextSpan {
   text: string;
   start: number;
+}
+
+/** One word of a reply, for highlighting while it's spoken. */
+export type SpokenWord = TextSpan;
+
+/**
+ * A reply cut into sentences, so speech can start on the first one while
+ * the rest are queued. "14.5 lakh" and "₹9.5" stay whole: a sentence ends
+ * at . ! ? or … followed by a space or the end.
+ */
+export function splitSentences(text: string): TextSpan[] {
+  const sentences: TextSpan[] = [];
+  const add = (from: number, to: number) => {
+    const piece = text.slice(from, to);
+    const trimmed = piece.trim();
+    if (trimmed) sentences.push({text: trimmed, start: from + piece.indexOf(trimmed)});
+  };
+  let start = 0;
+  for (const match of text.matchAll(/[.!?…]+["'”’)]*(?=\s|$)/g)) {
+    const end = (match.index ?? 0) + match[0].length;
+    add(start, end);
+    start = end;
+  }
+  add(start, text.length);
+  return sentences;
 }
 
 export function splitWords(text: string): SpokenWord[] {

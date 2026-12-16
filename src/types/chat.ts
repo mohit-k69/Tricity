@@ -3,6 +3,11 @@ import type {Car} from './car.ts';
 import {UserFacingError} from './errors.ts';
 
 /** One past message sent to the Edge Function as context. */
+/** How a question was asked: by voice, the reply is read aloud, so Rizz keeps it short. */
+export interface ChatSendOptions {
+  voice?: boolean;
+}
+
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;

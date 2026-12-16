@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {chooseVoice, speakableText, splitWords, wordIndexAt} from '../src/utils/voiceText.ts';
+import {
+  chooseVoice,
+  speakableText,
+  splitSentences,
+  splitWords,
+  wordIndexAt,
+} from '../src/utils/voiceText.ts';
 
 test('replies are spoken without markdown, bullets, links or notes', () => {
   assert.equal(
@@ -49,4 +55,18 @@ test('the word being spoken is found from a boundary position', () => {
   assert.equal(wordIndexAt(words, 10), 2);
   assert.equal(wordIndexAt(words, 99), 2);
   assert.equal(wordIndexAt([], 3), -1);
+});
+
+test('replies are cut into sentences that remember where they start', () => {
+  const text = 'Sure! The Creta is 14.5 lakh. Want to see it?  Great';
+  const sentences = splitSentences(text);
+  assert.deepEqual(
+    sentences.map((sentence) => sentence.text),
+    ['Sure!', 'The Creta is 14.5 lakh.', 'Want to see it?', 'Great'],
+  );
+  for (const sentence of sentences) {
+    assert.equal(text.slice(sentence.start, sentence.start + sentence.text.length), sentence.text);
+  }
+  assert.deepEqual(splitSentences(''), []);
+  assert.deepEqual(splitSentences('No full stop'), [{text: 'No full stop', start: 0}]);
 });

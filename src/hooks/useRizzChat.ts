@@ -1,16 +1,20 @@
 import {useCallback, useRef, useState} from 'react';
 import {sendChatMessage} from '../api/chat';
 import {toHistory} from '../services/chatService';
-import type {ChatMessage, ChatReply, ChatTurn} from '../types/chat';
+import type {ChatMessage, ChatReply, ChatSendOptions, ChatTurn} from '../types/chat';
 import {userMessage} from '../types/errors';
 import {useLatestRef} from './useLatestRef';
 
-export type {ChatMessage};
+export type {ChatMessage, ChatSendOptions};
 
 let messageCounter = 0;
 const nextMessageId = () => `msg-${Date.now()}-${(messageCounter += 1)}`;
 
-type SendReply = (message: string, history: readonly ChatTurn[]) => Promise<ChatReply>;
+type SendReply = (
+  message: string,
+  history: readonly ChatTurn[],
+  options?: ChatSendOptions,
+) => Promise<ChatReply>;
 
 /**
  * Chat state for the Rizz AI tab. Kept in App so the conversation survives
@@ -25,12 +29,16 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
 
   /** Asks Rizz and adds the answer (or an error) to the chat; resolves with that message. */
   const ask = useCallback(
-    async (question: string, history: ChatTurn[]): Promise<ChatMessage> => {
+    async (
+      question: string,
+      history: ChatTurn[],
+      options?: ChatSendOptions,
+    ): Promise<ChatMessage> => {
       isReplyingRef.current = true;
       setIsReplying(true);
       let answer: ChatMessage;
       try {
-        const reply = await sendReply(question, history);
+        const reply = await sendReply(question, history, options);
         answer = {
           id: nextMessageId(),
           role: 'assistant',
@@ -60,20 +68,20 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
    * ignore it.
    */
   const sendMessage = useCallback(
-    (rawText: string): Promise<ChatMessage | null> => {
+    (rawText: string, options?: ChatSendOptions): Promise<ChatMessage | null> => {
       const text = rawText.trim();
       if (!text || isReplyingRef.current) return Promise.resolve(null);
       // An unanswered error is replaced by the new question.
       const earlier = messagesRef.current.filter((message) => message.role !== 'error');
       setMessages([...earlier, {id: nextMessageId(), role: 'user', text}]);
-      return ask(text, toHistory(earlier));
+      return ask(text, toHistory(earlier), options);
     },
     [ask, messagesRef],
   );
 
   /** Asks the failed question again, without repeating the user's bubble. */
   const retry = useCallback(
-    (errorId: string): Promise<ChatMessage | null> => {
+    (errorId: string, options?: ChatSendOptions): Promise<ChatMessage | null> => {
       if (isReplyingRef.current) return Promise.resolve(null);
       const failed = messagesRef.current.find(
         (message): message is Extract<ChatMessage, {role: 'error'}> =>
@@ -84,7 +92,11 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
       setMessages(remaining);
       // History is everything before the question being retried.
       const lastQuestion = remaining.map((message) => message.role).lastIndexOf('user');
-      return ask(failed.question, toHistory(remaining.slice(0, Math.max(0, lastQuestion))));
+      return ask(
+        failed.question,
+        toHistory(remaining.slice(0, Math.max(0, lastQuestion))),
+        options,
+      );
     },
     [ask, messagesRef],
   );

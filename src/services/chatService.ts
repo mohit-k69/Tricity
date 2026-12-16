@@ -8,6 +8,7 @@ import {
   type ChatMessage,
   type ChatReply,
   type ChatReplySections,
+  type ChatSendOptions,
   type ChatTurn,
 } from '../types/chat.ts';
 
@@ -89,13 +90,18 @@ export function recentHistory(
  * Request body. `message` + `history` is the contract; `messages` repeats the
  * same conversation in the common chat-completions shape for compatibility.
  */
-export function buildChatBody(message: string, history: readonly ChatTurn[]) {
+export function buildChatBody(
+  message: string,
+  history: readonly ChatTurn[],
+  options: ChatSendOptions = {},
+) {
   const recent = recentHistory(history);
   const question = message.trim();
   return {
     message: question,
     history: recent,
     messages: [...recent, {role: 'user', content: question}],
+    ...(options.voice ? {voice: true} : {}),
   };
 }
 
@@ -383,7 +389,11 @@ export function createChatService({
   timeoutMs = CHAT_TIMEOUT_MS,
 }: ChatServiceOptions) {
   return {
-    async sendMessage(message: string, history: readonly ChatTurn[]): Promise<ChatReply> {
+    async sendMessage(
+      message: string,
+      history: readonly ChatTurn[],
+      options: ChatSendOptions = {},
+    ): Promise<ChatReply> {
       const accessToken = await getAccessToken().catch(() => null);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -393,7 +403,7 @@ export function createChatService({
         response = await fetchImpl(endpoint, {
           method: 'POST',
           headers: chatHeaders(publishableKey, accessToken),
-          body: JSON.stringify(buildChatBody(message, history)),
+          body: JSON.stringify(buildChatBody(message, history, options)),
           signal: controller.signal,
         });
       } catch {

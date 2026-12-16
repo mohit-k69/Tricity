@@ -1,25 +1,19 @@
 import {Keyboard, Mic, Square, Volume2, VolumeX, X} from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useAudioLevel} from '../../hooks/useAudioLevel';
 import {useLatestRef} from '../../hooks/useLatestRef';
 import {useSpeechRecognition} from '../../hooks/useSpeechRecognition';
 import {useSpeechSynthesis} from '../../hooks/useSpeechSynthesis';
-import type {ChatMessage} from '../../hooks/useRizzChat';
+import type {ChatMessage, ChatSendOptions} from '../../hooks/useRizzChat';
+import type {VoicePhase} from '../../utils/voiceOrb';
 import {speakableText, splitWords, wordIndexAt, type SpokenWord} from '../../utils/voiceText';
 import {APP_CONTENT_ID, SHEET_LAYER_ID} from '../layout/MobileContainer';
 import {Spinner} from '../ui/Spinner';
+import {VoiceOrb} from './VoiceOrb';
 
-/** Where the conversation is: the orb's colours and motion follow it. */
-type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
+/** How long a pause (ms) means the buyer has finished speaking. */
+const END_OF_SPEECH_PAUSE_MS = 800;
 
 interface VoiceReply {
   text: string;
@@ -30,7 +24,7 @@ interface VoiceReply {
   errorId?: string;
 }
 
-const STATUS: Record<Phase, string> = {
+const STATUS: Record<VoicePhase, string> = {
   idle: 'Tap the orb to talk',
   listening: 'Listening',
   thinking: 'Thinking',
@@ -54,11 +48,11 @@ export function VoiceMode({
 }: {
   isReplying: boolean;
   /** The chat's own send: resolves with Rizz's answer, or null if nothing was sent. */
-  onSend: (text: string) => Promise<ChatMessage | null>;
-  onRetry: (errorId: string) => Promise<ChatMessage | null>;
+  onSend: (text: string, options?: ChatSendOptions) => Promise<ChatMessage | null>;
+  onRetry: (errorId: string, options?: ChatSendOptions) => Promise<ChatMessage | null>;
   onClose: () => void;
 }) {
-  const [phase, setPhase] = useState<Phase>('idle');
+  const [phase, setPhase] = useState<VoicePhase>('idle');
   const [heard, setHeard] = useState('');
   const [reply, setReply] = useState<VoiceReply | null>(null);
   const [spokenIndex, setSpokenIndex] = useState(-1);
@@ -98,6 +92,7 @@ export function VoiceMode({
       setHint(code === 'no-speech' ? "I didn't catch that. Tap the orb and try again." : message);
     },
     onEnd: (text) => heardRef.current(text),
+    endAfterSilenceMs: END_OF_SPEECH_PAUSE_MS,
   });
 
   const listen = useCallback(() => {
@@ -193,7 +188,7 @@ export function VoiceMode({
       setReply(null);
       setSpokenIndex(-1);
       setPhase('thinking');
-      void awaitAnswer(onSend(question));
+      void awaitAnswer(onSend(question, {voice: true}));
     },
     [stopMeter, isReplyingRef, awaitAnswer, onSend],
   );
@@ -252,7 +247,7 @@ export function VoiceMode({
     setHint(null);
     setReply(null);
     setPhase('thinking');
-    void awaitAnswer(onRetry(reply.errorId));
+    void awaitAnswer(onRetry(reply.errorId, {voice: true}));
   };
 
   const layer = document.getElementById(SHEET_LAYER_ID) ?? document.body;
@@ -271,7 +266,6 @@ export function VoiceMode({
         <div className="voice-blob voice-blob-2" />
         <div className="voice-blob voice-blob-3" />
       </div>
-      <OrbMotion sceneRef={sceneRef} phase={phase} levelRef={levelRef} pulseRef={pulseRef} />
 
       <header className="relative flex items-center justify-between px-4 pt-[calc(14px+env(safe-area-inset-top,0px))]">
         <p className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em]">
@@ -292,21 +286,15 @@ export function VoiceMode({
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col items-center px-6">
-        <div className="flex flex-[1.1] items-center justify-center pt-4">
+        <div className="flex flex-[1.1] items-center justify-center">
           <button
             type="button"
             tabIndex={-1}
             aria-hidden="true"
             onClick={handlePrimary}
-            className="voice-orb cursor-pointer rounded-full focus:outline-none"
+            className="h-[min(320px,82vw)] w-[min(320px,82vw)] cursor-pointer touch-manipulation rounded-full [-webkit-tap-highlight-color:transparent] focus:outline-none"
           >
-            <span className="voice-orb-ring voice-orb-ring-3" />
-            <span className="voice-orb-ring voice-orb-ring-2" />
-            <span className="voice-orb-ring voice-orb-ring-1" />
-            <span className="voice-orb-core">
-              <span className="voice-orb-swirl" />
-              <span className="voice-orb-gloss" />
-            </span>
+            <VoiceOrb phase={phase} levelRef={levelRef} pulseRef={pulseRef} sceneRef={sceneRef} />
           </button>
         </div>
 
@@ -333,7 +321,7 @@ export function VoiceMode({
             >
               &ldquo;{heard}&rdquo;
             </p>
-          ) : phase === 'listening' ? (
+          ) : phase === 'listening' && !reply ? (
             <p className="max-w-[30ch] text-[15px] leading-snug text-white/55">
               Ask about cars, test drives or your bookings.
             </p>
@@ -433,78 +421,4 @@ export function VoiceMode({
     </div>,
     layer,
   );
-}
-
-/**
- * Drives the scene every frame: --energy from the voice (mic level while
- * listening, word pulses while Rizz speaks, a slow breath otherwise) and
- * --spin for the orb's swirl. Writes CSS variables directly, so the motion
- * never re-renders React.
- */
-function OrbMotion({
-  sceneRef,
-  phase,
-  levelRef,
-  pulseRef,
-}: {
-  sceneRef: RefObject<HTMLDivElement | null>;
-  phase: Phase;
-  levelRef: RefObject<number>;
-  pulseRef: RefObject<number>;
-}) {
-  const phaseRef = useLatestRef(phase);
-  const reduceMotion = useMemo(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-    [],
-  );
-
-  useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) return;
-    let frame = 0;
-    let last = performance.now();
-    let time = 0;
-    let energy = 0;
-    let angle = 0;
-    const calm = reduceMotion ? 0.35 : 1;
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      time += dt;
-      const level = levelRef.current ?? 0;
-      pulseRef.current = (pulseRef.current ?? 0) * 0.9;
-      const pulse = pulseRef.current;
-
-      let target: number;
-      let spinSpeed: number; // degrees per second
-      switch (phaseRef.current) {
-        case 'listening':
-          target = 0.1 + level * 0.9 + Math.sin(time * 2.2) * 0.04;
-          spinSpeed = 40 + level * 200;
-          break;
-        case 'thinking':
-          target = 0.22 + Math.sin(time * 3.4) * 0.12;
-          spinSpeed = 260;
-          break;
-        case 'speaking':
-          // Word pulses where the browser reports them, a speaking rhythm otherwise.
-          target = 0.3 + Math.max(pulse * 0.5, Math.abs(Math.sin(time * 7)) * 0.24);
-          spinSpeed = 90;
-          break;
-        default:
-          target = 0.06 + Math.sin(time * 1.4) * 0.05;
-          spinSpeed = 14;
-      }
-      energy += (target * calm - energy) * 0.2;
-      angle = (angle + spinSpeed * calm * dt) % 360;
-      scene.style.setProperty('--energy', energy.toFixed(3));
-      scene.style.setProperty('--spin', `${angle.toFixed(1)}deg`);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [sceneRef, levelRef, pulseRef, phaseRef, reduceMotion]);
-
-  return null;
 }

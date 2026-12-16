@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef, useState} from 'react';
-import type {ChatMessage} from '../../hooks/useRizzChat';
+import type {ChatMessage, ChatSendOptions} from '../../hooks/useRizzChat';
 import type {Car} from '../../types/car';
 import {AssistantMessage} from './AssistantMessage';
 import {ChatComposer} from './ChatComposer';
@@ -12,9 +12,9 @@ interface RizzAiScreenProps {
   messages: readonly ChatMessage[];
   isReplying: boolean;
   /** Sends a question; resolves with Rizz's answer (null if nothing was sent). */
-  onSendMessage: (text: string) => Promise<ChatMessage | null>;
+  onSendMessage: (text: string, options?: ChatSendOptions) => Promise<ChatMessage | null>;
   /** Asks a failed question again (by the error message's id). */
-  onRetry: (errorId: string) => Promise<ChatMessage | null>;
+  onRetry: (errorId: string, options?: ChatSendOptions) => Promise<ChatMessage | null>;
   /** Same handler as the Explore cards (gated by requireAuth). */
   onBookTestDrive: (car: Car) => void;
   onShowMessage: (text: string, tone?: 'success') => void;

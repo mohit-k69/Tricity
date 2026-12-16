@@ -81,6 +81,12 @@ interface UseSpeechRecognitionOptions {
    * Not called after `abort()`.
    */
   onEnd?: (transcript: string) => void;
+  /**
+   * End as soon as the speaker has paused this long (ms) after saying
+   * something, instead of waiting for the browser to decide, which can take
+   * a second or more. Off by default (dictation waits for the browser).
+   */
+  endAfterSilenceMs?: number;
   lang?: string;
 }
 
@@ -88,6 +94,7 @@ export function useSpeechRecognition({
   onTranscript,
   onError,
   onEnd,
+  endAfterSilenceMs,
   lang = 'en-IN',
 }: UseSpeechRecognitionOptions) {
   const [isListening, setIsListening] = useState(false);
@@ -127,6 +134,22 @@ export function useSpeechRecognition({
     recognition.interimResults = true;
     recognition.continuous = false;
     let heard = '';
+    let silenceTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /** Done listening: reports what was heard, once, however it ended. */
+    const finish = () => {
+      clearTimeout(silenceTimer);
+      // Ended by abort(), or replaced by a newer start(): stay quiet.
+      if (recognitionRef.current !== recognition) return false;
+      recognitionRef.current = null;
+      setIsListening(false);
+      onEndRef.current?.(heard);
+      return true;
+    };
+    /** Ends now with what was heard, without waiting for the browser. */
+    const finishEarly = () => {
+      if (finish()) recognition.abort();
+    };
 
     recognition.onresult = (event) => {
       let transcript = '';
@@ -135,6 +158,12 @@ export function useSpeechRecognition({
       }
       heard = transcript.trim();
       onTranscriptRef.current(heard);
+
+      if (endAfterSilenceMs === undefined || !heard) return;
+      clearTimeout(silenceTimer);
+      const latest = event.results[event.results.length - 1];
+      if (latest?.isFinal) finishEarly();
+      else silenceTimer = setTimeout(finishEarly, endAfterSilenceMs);
     };
 
     recognition.onerror = (event) => {
@@ -144,11 +173,7 @@ export function useSpeechRecognition({
     };
 
     recognition.onend = () => {
-      // Ended by abort(), or replaced by a newer start(): stay quiet.
-      if (recognitionRef.current !== recognition) return;
-      recognitionRef.current = null;
-      setIsListening(false);
-      onEndRef.current?.(heard);
+      finish();
     };
 
     recognitionRef.current = recognition;
@@ -160,7 +185,7 @@ export function useSpeechRecognition({
       setIsListening(false);
       onErrorRef.current?.('Voice input stopped. Please try again.', 'start-failed');
     }
-  }, [lang, onTranscriptRef, onErrorRef, onEndRef]);
+  }, [lang, endAfterSilenceMs, onTranscriptRef, onErrorRef, onEndRef]);
 
   // Stop listening if the screen unmounts mid-dictation.
   useEffect(

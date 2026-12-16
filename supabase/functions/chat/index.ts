@@ -271,6 +271,10 @@ Friendly and simple, like a real person chatting at the showroom: short sentence
 - Talk like a person, not a menu. Don't list what you can do ("view, reschedule or cancel?") unless they ask what you can help with; ask one natural question instead. Don't repeat Booking IDs, prices or details they can already see.
 - Vary your wording from reply to reply; never sound like a script.`;
 
+/** Added when the buyer is talking by voice: Rizz's reply is read aloud. */
+const VOICE_NOTE =
+  'Note: the buyer is talking to you by voice and your reply will be read aloud. Keep "lead_text" to one or two short, natural spoken sentences and "follow_up" to one short question (or ""). No lists, markdown, emoji or symbols; say prices the way people say them (e.g. "14.5 lakh"). Cars, citations and booking panels still show on screen, so fill the other fields exactly as usual.';
+
 const CAR_SELECT_COLUMNS =
   'id, make, model, variant, year, price_inr, fuel_type, transmission, body_type, seating_capacity, mileage_kmpl, ev_range_km, city, sector_location, stock_status, color, summary_description, owner_reviews';
 
@@ -692,6 +696,8 @@ Deno.serve(async (req) => {
 
     // An insult gets a calm, human reply: never a menu, panel or car cards.
     const insulted = !manageTap && isInsulting(lastUserText(messagesInput));
+    // Asked by voice: the reply is read aloud, so it stays short (and comes back faster).
+    const spoken = body.voice === true;
 
     const conversation: Array<Record<string, unknown>> = [
       {role: 'system', content: SYSTEM_PROMPT},
@@ -714,6 +720,7 @@ Deno.serve(async (req) => {
             },
           ]
         : []),
+      ...(spoken ? [{role: 'system', content: VOICE_NOTE}] : []),
     ];
 
     let rawFinalReply = '';
@@ -754,20 +761,21 @@ Deno.serve(async (req) => {
         break;
       }
 
-      for (const tc of toolCalls) {
-        let parsedArgs: Record<string, unknown> = {};
-        try {
-          parsedArgs = JSON.parse(tc.function.arguments || '{}');
-        } catch {
-          parsedArgs = {};
-        }
-        const toolOutput = await executeTool(tc.function.name, parsedArgs);
-        conversation.push({
-          role: 'tool',
-          tool_call_id: tc.id,
-          content: toolOutput,
-        });
-      }
+      // The tools only read, so several asked for at once run together.
+      const toolOutputs = await Promise.all(
+        toolCalls.map((tc: {function: {name: string; arguments?: string}}) => {
+          let parsedArgs: Record<string, unknown> = {};
+          try {
+            parsedArgs = JSON.parse(tc.function.arguments || '{}');
+          } catch {
+            parsedArgs = {};
+          }
+          return executeTool(tc.function.name, parsedArgs);
+        }),
+      );
+      toolCalls.forEach((tc: {id: string}, index: number) => {
+        conversation.push({role: 'tool', tool_call_id: tc.id, content: toolOutputs[index]});
+      });
     }
 
     const parsed = parseStructuredReply(rawFinalReply);

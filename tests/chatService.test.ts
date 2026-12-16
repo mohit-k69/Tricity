@@ -110,6 +110,11 @@ test('body: the question plus recent history', () => {
   assert.deepEqual(body.messages.at(-1), {role: 'user', content: 'Any EVs?'});
 });
 
+test('body: a spoken question is flagged so the reply is short enough to read aloud', () => {
+  assert.equal(buildChatBody('Any EVs?', [], {voice: true}).voice, true);
+  assert.equal('voice' in buildChatBody('Any EVs?', []), false);
+});
+
 test('sends a POST to the Edge Function with the signed-in token and history', async () => {
   const {fetchImpl, requests} = fakeFetch(() => json({reply: 'Sure!'}));
   const reply = await service({fetchImpl, getAccessToken: async () => 'user-jwt'}).sendMessage(

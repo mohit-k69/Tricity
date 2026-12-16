@@ -276,10 +276,10 @@
 }
 
 /*
- * Voice mode (VoiceMode.tsx): a dark scene with drifting colour blobs and a
- * glowing orb. JS sets --energy (0-1, from the mic level or Rizz's speech)
- * and --spin every frame; the colours follow data-phase and blend smoothly
- * thanks to the registered properties below.
+ * Voice mode (VoiceMode.tsx): a dark scene with drifting colour blobs behind
+ * the particle sphere (VoiceOrb.tsx). The sphere sets --energy (0-1, from the
+ * mic level or Rizz's speech) every frame; the colours follow data-phase and
+ * blend smoothly thanks to the registered properties below.
  */
 @property --voice-c1 {
   syntax: '<color>';
@@ -299,7 +299,6 @@
 
 .voice-scene {
   --energy: 0;
-  --spin: 0deg;
   --voice-c1: #c8956a;
   --voice-c2: #9c6fb0;
   --voice-c3: #5f9c93;
@@ -334,31 +333,36 @@
 }
 .voice-blob {
   position: absolute;
-  width: 78%;
+  width: 110%;
   aspect-ratio: 1;
-  border-radius: 9999px;
-  filter: blur(56px);
-  opacity: 0.5;
-  mix-blend-mode: screen;
+  /* A soft-edged glow drawn as a gradient: same look as a blurred circle,
+     without a blur filter's cost on every frame. */
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--blob-color) 70%, transparent) 0%,
+    color-mix(in srgb, var(--blob-color) 28%, transparent) 45%,
+    transparent 100%
+  );
+  opacity: calc(0.4 + var(--energy) * 0.3);
   animation: voice-drift 18s ease-in-out infinite alternate;
   will-change: transform;
 }
 .voice-blob-1 {
-  top: -12%;
-  left: -20%;
-  background: var(--voice-c1);
+  top: -30%;
+  left: -38%;
+  --blob-color: var(--voice-c1);
 }
 .voice-blob-2 {
-  top: 28%;
-  right: -30%;
-  background: var(--voice-c2);
+  top: 14%;
+  right: -48%;
+  --blob-color: var(--voice-c2);
   animation-duration: 23s;
   animation-delay: -7s;
 }
 .voice-blob-3 {
-  bottom: -24%;
-  left: 4%;
-  background: var(--voice-c3);
+  bottom: -42%;
+  left: -12%;
+  --blob-color: var(--voice-c3);
   animation-duration: 27s;
   animation-delay: -13s;
 }
@@ -372,70 +376,6 @@
   100% {
     transform: translate3d(-8%, 12%, 0) scale(0.92);
   }
-}
-
-.voice-orb {
-  position: relative;
-  width: 188px;
-  height: 188px;
-}
-.voice-orb-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  border: 1.5px solid color-mix(in srgb, var(--voice-c1) 70%, transparent);
-  opacity: calc(0.12 + var(--energy) * 0.55);
-  transform: scale(calc(1.06 + var(--energy) * var(--ring-reach)));
-}
-.voice-orb-ring-1 {
-  --ring-reach: 0.22;
-}
-.voice-orb-ring-2 {
-  --ring-reach: 0.45;
-  border-color: color-mix(in srgb, var(--voice-c2) 55%, transparent);
-}
-.voice-orb-ring-3 {
-  --ring-reach: 0.72;
-  border-color: color-mix(in srgb, var(--voice-c3) 40%, transparent);
-}
-.voice-orb-core {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 9999px;
-  transform: scale(calc(0.9 + var(--energy) * 0.2));
-  background: radial-gradient(
-    circle at 50% 55%,
-    var(--voice-c1) 0%,
-    var(--voice-c2) 58%,
-    var(--voice-c3) 100%
-  );
-  box-shadow:
-    0 0 50px color-mix(in srgb, var(--voice-c1) 55%, transparent),
-    0 0 120px color-mix(in srgb, var(--voice-c2) 35%, transparent),
-    inset 0 -20px 40px rgba(0, 0, 0, 0.28);
-}
-.voice-orb-swirl {
-  position: absolute;
-  inset: -35%;
-  background: conic-gradient(
-    from 0deg,
-    var(--voice-c1),
-    var(--voice-c2),
-    var(--voice-c3),
-    var(--voice-c1)
-  );
-  filter: blur(16px);
-  opacity: 0.85;
-  transform: rotate(var(--spin));
-}
-.voice-orb-gloss {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background:
-    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.6), transparent 38%),
-    radial-gradient(circle at 70% 80%, rgba(0, 0, 0, 0.22), transparent 50%);
 }
 
 /* Rizz's reply lights up word by word as it is spoken. */
