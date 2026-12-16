@@ -1,4 +1,9 @@
 import {createClient} from 'npm:@supabase/supabase-js@2';
+import {
+  isManageBookingsTap,
+  manageBookingsAction,
+  type MyBookingsResult,
+} from './manageBookings.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -190,6 +195,22 @@ Read the conversation history so every reply builds on what the buyer already to
    - When an exact constraint has zero matches (\`exact_match_count: 0\`), acknowledge what is missing in \`"lead_text"\`, show the closest alternatives in \`"cars"\`, and ask ONE simple pivot question (e.g., *"Would you be open to other colours?"*).
    - Suggest a higher-variant or slightly higher-budget option ONLY when it directly solves a need the buyer mentioned (e.g., highway comfort or automatic convenience), never pushily.
 
+# Managing bookings: the buyer's booking advisor
+This applies when the buyer taps "Manage Bookings" or asks for help with their bookings or test drives in general ("manage my bookings", "my test drives", "help with my booking") without saying exactly what to do. A specific request ("move my Amaze to Monday", "cancel TD-1A2B3C4D") goes straight to the test-drive rules below.
+
+Be the same warm showroom advisor as in car discovery, now at the front desk helping with test drives: look them up first, then offer help.
+1. **Look up first:** call \`find_my_bookings\`. When a note says the buyer just tapped Manage Bookings, their lookup is already in that note: use it and don't call the tool again.
+2. **Then, by what you found:**
+   - **Guest (signed_in: false):** set \`"booking_action": {"type": "view"}\`; the panel signs them in and lists their test drives. \`"lead_text"\` like "Happy to help with your test drives! Sign in just below and I'll pull them up." \`"follow_up"\` like "Then tell me: book a new one, reschedule, or cancel?" Don't ask for a Booking ID here.
+   - **Signed in, with upcoming test drives:** set \`"booking_action": {"type": "view"}\` so they see them with Reschedule and Cancel. \`"lead_text"\` warmly says what's coming up: for one, name it ("You're all set for the 2025 Honda Amaze on Sat, 19 Dec at our Chandigarh showroom."); for several, "You have 2 test drives coming up, listed just below." \`"follow_up"\`: "Would you like to reschedule or cancel one, or book another car?"
+   - **Signed in, nothing upcoming:** \`"booking_action": null\`. \`"lead_text"\` like "You don't have any upcoming test drives right now." \`"follow_up"\` like "Shall we set one up? Tell me the car you have in mind, or I can help you find one."
+3. **What they want next:**
+   - **New test drive:** if the car is clear from the conversation, open the "book" panel (rules below). If not, ask which car in one short question; if they aren't sure yet, switch to car discovery (budget first).
+   - **Reschedule or cancel:** follow the test-drive rules below.
+   - **Questions** (e.g. cancellation or token refunds): answer with \`search_policies\` and cite it.
+- Keep it warm and easy, never pushy: a cancellation is "No problem at all", never a reason to sell. Don't list bookings in text beyond the one-line summary; the panel shows them.
+- With a "view" panel here, \`"follow_up"\` may hold that one short question (an exception to the short-reply rule below).
+
 # Test drives and bookings in chat
 The buyer can book, reschedule, cancel or see their test drives by just asking (e.g. "book a test drive", "can you book it for Saturday?", "move my test drive to Monday", "cancel my booking", "show my bookings"). When they do, set \`"booking_action"\` and the app opens a secure booking panel under your reply. The panel signs them in (guests type their email and password there, never in chat) and saves the booking with their own account. You do not book anything yourself.
 - **type:** "book" for a new test drive, "reschedule" to change the date or showroom of an existing one, "cancel" to cancel one, "view" to list them.
@@ -201,10 +222,10 @@ The buyer can book, reschedule, cancel or see their test drives by just asking (
 
 ## Booking IDs
 Every booking has a Booking ID (e.g. "TD-1A2B3C4D"), shown on the confirmation and in My bookings. Notes like "[Booking confirmed: Booking ID TD-1A2B3C4D, …]" in the conversation tell you about bookings made in this chat; use them.
-- When the buyer wants to reschedule, cancel or ask about a booking without saying which one, and no Booking ID is in the conversation: call \`find_my_bookings\`. If they have exactly one upcoming booking, use its Booking ID. If they have several, or the tool says signed_in: false, ask for their Booking ID in one short question (they'll find it on their confirmation or in My bookings) and set "booking_action": null until they give it.
+- When the buyer wants to reschedule, cancel or ask about a booking without saying which one, and no Booking ID is in the conversation: call \`find_my_bookings\`. If they have exactly one upcoming booking, use its Booking ID. If they have several, set the booking_action anyway, with a \`booking_hint\` if they gave one: the panel lets them pick. If the tool says signed_in: false, set the booking_action anyway: the panel signs them in and lets them pick. Never make them hunt for a Booking ID.
 - When they give a Booking ID, use it in booking_action (you may call \`find_my_bookings\` with it to mention the car and date). If the tool can't find it in their account, say so and ask them to check it.
 - Only talk about bookings returned by \`find_my_bookings\` or noted in this conversation; never guess booking details.
-- With a booking_action, keep it short: \`"lead_text"\` is one line saying the form is ready (e.g. "Sure, your test drive form for the 2025 Honda Amaze is just below."), \`"follow_up"\` is "", and \`"cars"\` is [] (no car cards, don't mention the card or its button). This also applies when the buyer picks a car and asks to book in the same message: that is a booking request, not Stage 3. Never say a booking is done, changed or cancelled: the buyer confirms it in the panel.
+- With a booking_action (except a "view" panel from Managing bookings), keep it short: \`"lead_text"\` is one line saying the form is ready (e.g. "Sure, your test drive form for the 2025 Honda Amaze is just below."), \`"follow_up"\` is "", and \`"cars"\` is [] (no car cards, don't mention the card or its button). This also applies when the buyer picks a car and asks to book in the same message: that is a booking request, not Stage 3. Never say a booking is done, changed or cancelled: the buyer confirms it in the panel.
 - Never ask for or accept an email, password, phone number or name in chat. If they type a password or other secret, don't repeat it; tell them to use the secure panel instead.
 - A note "[Booking panel shown: …]" means a panel was already opened; don't open the same one again unless they ask.
 - Use \`"booking_action": null\` for everything else.
@@ -373,6 +394,15 @@ function todayInIndia(now = new Date()): string {
   return `${long} (${now.toLocaleDateString('en-CA', zone)})`;
 }
 
+const VIEW_ACTION: BookingAction = {
+  type: 'view',
+  car_id: null,
+  preferred_date: null,
+  showroom_city: null,
+  booking_hint: null,
+  booking_id: null,
+};
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', {headers: corsHeaders});
@@ -468,6 +498,47 @@ Deno.serve(async (req) => {
       const {data: rows, error} = await query.order('price_inr', {ascending: true}).limit(5);
 
       return {rows: rows ?? [], error};
+    }
+
+    /**
+     * The signed-in buyer's own test drives, read with their session so the
+     * database's row rules return only theirs. Guests get signed_in: false.
+     */
+    async function findMyBookings(bookingId?: unknown): Promise<MyBookingsResult> {
+      if (!userDb) return {signed_in: false};
+      const {data: userData} = await userDb.auth.getUser(userToken!);
+      if (!userData?.user) return {signed_in: false};
+      const {data: rows, error} = await userDb
+        .from('bookings')
+        .select('booking_id, car_id, preferred_date, showroom_city, status')
+        .order('preferred_date', {ascending: true});
+      if (error) return {signed_in: true, error: 'Could not load bookings.'};
+      const carIds = [...new Set((rows ?? []).map((row) => String(row.car_id)))];
+      const {data: cars} = carIds.length
+        ? await supabase.from('cars').select('id, year, make, model').in('id', carIds)
+        : {data: []};
+      const carNames = new Map(
+        (cars ?? []).map((car) => [String(car.id), `${car.year} ${car.make} ${car.model}`]),
+      );
+      const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
+      let bookings = (rows ?? []).map((row) => ({
+        booking_id: bookingReference(String(row.booking_id)),
+        car: carNames.get(String(row.car_id)) ?? String(row.car_id),
+        date: String(row.preferred_date),
+        showroom_city: String(row.showroom_city),
+        status:
+          row.status === 'confirmed' && row.preferred_date < today ? 'past' : String(row.status),
+      }));
+      const wanted = cleanReference(bookingId);
+      if (wanted) {
+        bookings = bookings.filter((b) => b.booking_id.startsWith(wanted));
+        return {signed_in: true, found: bookings.length > 0, bookings};
+      }
+      return {
+        signed_in: true,
+        upcoming: bookings.filter((b) => b.status === 'confirmed'),
+        others: bookings.filter((b) => b.status !== 'confirmed').slice(-5),
+      };
     }
 
     async function executeTool(name: string, args: Record<string, unknown>): Promise<string> {
@@ -594,48 +665,30 @@ Deno.serve(async (req) => {
       }
 
       if (name === 'find_my_bookings') {
-        if (!userDb) return JSON.stringify({signed_in: false});
-        const {data: userData} = await userDb.auth.getUser(userToken!);
-        if (!userData?.user) return JSON.stringify({signed_in: false});
-        const {data: rows, error} = await userDb
-          .from('bookings')
-          .select('booking_id, car_id, preferred_date, showroom_city, status')
-          .order('preferred_date', {ascending: true});
-        if (error) return JSON.stringify({error: 'Could not load bookings.'});
-        const carIds = [...new Set((rows ?? []).map((row) => String(row.car_id)))];
-        const {data: cars} = carIds.length
-          ? await supabase.from('cars').select('id, year, make, model').in('id', carIds)
-          : {data: []};
-        const carNames = new Map(
-          (cars ?? []).map((car) => [String(car.id), `${car.year} ${car.make} ${car.model}`]),
-        );
-        const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Kolkata'});
-        let bookings = (rows ?? []).map((row) => ({
-          booking_id: bookingReference(String(row.booking_id)),
-          car: carNames.get(String(row.car_id)) ?? String(row.car_id),
-          date: row.preferred_date,
-          showroom_city: row.showroom_city,
-          status: row.status === 'confirmed' && row.preferred_date < today ? 'past' : row.status,
-        }));
-        const wanted = cleanReference(args.booking_id);
-        if (wanted) {
-          bookings = bookings.filter((b) => b.booking_id.startsWith(wanted));
-          return JSON.stringify({signed_in: true, found: bookings.length > 0, bookings});
-        }
-        return JSON.stringify({
-          signed_in: true,
-          upcoming: bookings.filter((b) => b.status === 'confirmed'),
-          others: bookings.filter((b) => b.status !== 'confirmed').slice(-5),
-        });
+        return JSON.stringify(await findMyBookings(args.booking_id));
       }
 
       return JSON.stringify({error: `Unknown tool: ${name}`});
     }
 
+    // The Manage Bookings tap: look the buyer up first, like a front desk,
+    // so the reply never depends on the model remembering to call the tool.
+    const manageTap = isManageBookingsTap(messagesInput);
+    const manageLookup = manageTap ? await findMyBookings() : null;
+    if (manageLookup) toolCallsUsed.push('find_my_bookings');
+
     const conversation: Array<Record<string, unknown>> = [
       {role: 'system', content: SYSTEM_PROMPT},
       {role: 'system', content: `Today's date is ${todayInIndia()}.`},
       ...messagesInput,
+      ...(manageLookup
+        ? [
+            {
+              role: 'system',
+              content: `Note: the buyer just tapped "Manage Bookings". Follow "Managing bookings". Their find_my_bookings lookup: ${JSON.stringify(manageLookup)}`,
+            },
+          ]
+        : []),
     ];
 
     let rawFinalReply = '';
@@ -725,6 +778,10 @@ Deno.serve(async (req) => {
         bookingAction.showroom_city =
           SHOWROOM_CITIES.find((c) => c.toLowerCase() === String(car!.city).toLowerCase()) ?? null;
       }
+    }
+
+    if (manageLookup) {
+      bookingAction = manageBookingsAction(manageLookup, bookingAction, VIEW_ACTION);
     }
 
     if (bookingAction) {

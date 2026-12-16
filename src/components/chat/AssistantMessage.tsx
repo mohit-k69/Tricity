@@ -24,6 +24,7 @@ export function AssistantMessage({
   messageId,
   onBookTestDrive,
   onShowMessage,
+  onAsk,
   onBookingOutcome,
 }: ChatReplySections & {
   text: string;
@@ -34,6 +35,8 @@ export function AssistantMessage({
   messageId: string;
   onBookTestDrive: (car: Car) => void;
   onShowMessage: (text: string, tone?: 'success') => void;
+  /** Sends a message to Rizz, as if the customer typed it. */
+  onAsk: (text: string) => void;
   onBookingOutcome: (outcome: string) => void;
 }) {
   const layout = assistantLayout({text, intro, followUp, hasCars: cars.length > 0});
@@ -81,6 +84,7 @@ export function AssistantMessage({
             action={bookingAction}
             panelId={`booking-${messageId}`}
             onShowMessage={onShowMessage}
+            onAsk={onAsk}
             onOutcome={onBookingOutcome}
           />
         ) : null}

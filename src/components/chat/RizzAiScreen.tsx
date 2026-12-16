@@ -68,6 +68,7 @@ export function RizzAiScreen({
                     messageId={message.id}
                     onBookTestDrive={onBookTestDrive}
                     onShowMessage={onShowMessage}
+                    onAsk={onSendMessage}
                     onBookingOutcome={(outcome) => onBookingOutcome(message.id, outcome)}
                   />
                 ) : (
@@ -86,7 +87,7 @@ export function RizzAiScreen({
             ) : null}
           </ol>
         ) : (
-          <ChatEmptyState onPickSuggestion={onSendMessage} onShowMessage={onShowMessage} />
+          <ChatEmptyState onPickSuggestion={onSendMessage} />
         )}
       </main>
 

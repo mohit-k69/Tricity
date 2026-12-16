@@ -4,6 +4,16 @@ import {formatBookingDate, toDbDate} from './bookingRules.ts';
 
 type CarLabel = Pick<Car, 'make' | 'model'>;
 
+/**
+ * What "Manage Bookings" on the welcome screen asks Rizz. The chat Edge
+ * Function recognises it (MANAGE_BOOKINGS_REQUEST), looks up the buyer's test
+ * drives and opens the bookings panel, so keep the two in step.
+ */
+export const MANAGE_BOOKINGS_PROMPT = 'Help me manage my test-drive bookings';
+
+/** What the bookings panel's "Book a new test drive" asks Rizz. */
+export const NEW_TEST_DRIVE_PROMPT = "I'd like to book a new test drive";
+
 /** Confirmed test drives from today on, soonest first: the ones that can still change. */
 export function upcomingBookings(bookings: readonly Booking[], today: Date): Booking[] {
   const from = toDbDate(today);
