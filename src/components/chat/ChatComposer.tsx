@@ -1,31 +1,24 @@
-import {ArrowUp, Mic} from 'lucide-react';
+import {ArrowUp, AudioLines} from 'lucide-react';
 import {useLayoutEffect, useRef, useState} from 'react';
-import {useSpeechRecognition} from '../../hooks/useSpeechRecognition';
+import {isSpeechRecognitionSupported} from '../../hooks/useSpeechRecognition';
 
 const MAX_INPUT_HEIGHT_PX = 120;
 
-/** Message box at the bottom of the chat, with voice input and a send button. */
+/** Message box at the bottom of the chat, with a voice-mode button and a send button. */
 export function ChatComposer({
   isReplying,
   onSend,
+  onOpenVoice,
   onShowMessage,
 }: {
   isReplying: boolean;
   onSend: (text: string) => void;
+  /** Opens the full-screen voice conversation. */
+  onOpenVoice: () => void;
   onShowMessage: (text: string) => void;
 }) {
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  // Text typed before dictation started, so speech is appended rather than replacing it.
-  const textBeforeDictationRef = useRef('');
-
-  const {isSupported, isListening, start, stop} = useSpeechRecognition({
-    onTranscript: (transcript) => {
-      const prefix = textBeforeDictationRef.current;
-      setDraft(prefix ? `${prefix} ${transcript}` : transcript);
-    },
-    onError: onShowMessage,
-  });
 
   // Grow the textarea with its content, up to a few lines.
   useLayoutEffect(() => {
@@ -43,24 +36,16 @@ export function ChatComposer({
     if (!canSend) {
       return;
     }
-    if (isListening) {
-      stop();
-    }
     onSend(draft);
     setDraft('');
   };
 
-  const handleMicPress = () => {
-    if (isListening) {
-      stop();
+  const handleVoicePress = () => {
+    if (!isSpeechRecognitionSupported()) {
+      onShowMessage("Voice isn't supported in this browser. Try Chrome, Edge or Safari.");
       return;
     }
-    if (!isSupported) {
-      onShowMessage("Voice input isn't supported in this browser.");
-      return;
-    }
-    textBeforeDictationRef.current = draft.trim();
-    start();
+    onOpenVoice();
   };
 
   return (
@@ -87,22 +72,19 @@ export function ChatComposer({
               handleSend();
             }
           }}
-          placeholder={isListening ? 'Listening…' : 'Ask Rizz AI anything'}
+          placeholder="Ask Rizz AI anything"
           className="max-h-[120px] min-h-[36px] min-w-0 flex-1 resize-none bg-transparent py-[7px] text-[16px] leading-[22px] text-ink-primary placeholder:text-ink-secondary focus:outline-none"
         />
 
         <button
           type="button"
-          onClick={handleMicPress}
-          aria-pressed={isListening}
-          aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
-            isListening
-              ? 'animate-mic-pulse bg-brand text-white'
-              : 'text-ink-primary hover:bg-surface-pill'
-          }`}
+          onClick={handleVoicePress}
+          aria-haspopup="dialog"
+          aria-label="Talk to Rizz AI"
+          title="Talk to Rizz AI"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-primary transition-all duration-150 hover:bg-surface-pill active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         >
-          <Mic className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden="true" />
+          <AudioLines className="h-[19px] w-[19px]" strokeWidth={2} aria-hidden="true" />
         </button>
 
         {draft.trim().length > 0 ? (

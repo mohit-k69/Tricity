@@ -23,64 +23,68 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
   const messagesRef = useLatestRef(messages);
   const isReplyingRef = useRef(false);
 
+  /** Asks Rizz and adds the answer (or an error) to the chat; resolves with that message. */
   const ask = useCallback(
-    async (question: string, history: ChatTurn[]) => {
+    async (question: string, history: ChatTurn[]): Promise<ChatMessage> => {
       isReplyingRef.current = true;
       setIsReplying(true);
+      let answer: ChatMessage;
       try {
         const reply = await sendReply(question, history);
-        setMessages((current) => [
-          ...current,
-          {
-            id: nextMessageId(),
-            role: 'assistant',
-            text: reply.text,
-            ...(reply.intro ? {intro: reply.intro, followUp: reply.followUp ?? ''} : {}),
-            cars: reply.cars,
-            citations: reply.citations,
-            ...(reply.bookingAction ? {bookingAction: reply.bookingAction} : {}),
-          },
-        ]);
+        answer = {
+          id: nextMessageId(),
+          role: 'assistant',
+          text: reply.text,
+          ...(reply.intro ? {intro: reply.intro, followUp: reply.followUp ?? ''} : {}),
+          cars: reply.cars,
+          citations: reply.citations,
+          ...(reply.bookingAction ? {bookingAction: reply.bookingAction} : {}),
+        };
       } catch (caught) {
         const text = userMessage(caught, "Couldn't reach Rizz AI. Please try again.");
-        setMessages((current) => [
-          ...current,
-          {id: nextMessageId(), role: 'error', text, question},
-        ]);
+        answer = {id: nextMessageId(), role: 'error', text, question};
       } finally {
         isReplyingRef.current = false;
         setIsReplying(false);
       }
+      setMessages((current) => [...current, answer]);
+      return answer;
     },
     [sendReply],
   );
 
+  /**
+   * Sends a question. Resolves with Rizz's answer (or the error shown in its
+   * place) once it is in the chat, or null when nothing was sent (empty text,
+   * or a reply is still on its way). Callers that don't need the answer can
+   * ignore it.
+   */
   const sendMessage = useCallback(
-    (rawText: string) => {
+    (rawText: string): Promise<ChatMessage | null> => {
       const text = rawText.trim();
-      if (!text || isReplyingRef.current) return;
+      if (!text || isReplyingRef.current) return Promise.resolve(null);
       // An unanswered error is replaced by the new question.
       const earlier = messagesRef.current.filter((message) => message.role !== 'error');
       setMessages([...earlier, {id: nextMessageId(), role: 'user', text}]);
-      void ask(text, toHistory(earlier));
+      return ask(text, toHistory(earlier));
     },
     [ask, messagesRef],
   );
 
   /** Asks the failed question again, without repeating the user's bubble. */
   const retry = useCallback(
-    (errorId: string) => {
-      if (isReplyingRef.current) return;
+    (errorId: string): Promise<ChatMessage | null> => {
+      if (isReplyingRef.current) return Promise.resolve(null);
       const failed = messagesRef.current.find(
         (message): message is Extract<ChatMessage, {role: 'error'}> =>
           message.id === errorId && message.role === 'error',
       );
-      if (!failed) return;
+      if (!failed) return Promise.resolve(null);
       const remaining = messagesRef.current.filter((message) => message.id !== errorId);
       setMessages(remaining);
       // History is everything before the question being retried.
       const lastQuestion = remaining.map((message) => message.role).lastIndexOf('user');
-      void ask(failed.question, toHistory(remaining.slice(0, Math.max(0, lastQuestion))));
+      return ask(failed.question, toHistory(remaining.slice(0, Math.max(0, lastQuestion))));
     },
     [ask, messagesRef],
   );

@@ -49,6 +49,11 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
   return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
 }
 
+/** True when this browser can turn speech into text (Chrome, Edge, Safari; not Firefox). */
+export function isSpeechRecognitionSupported(): boolean {
+  return getSpeechRecognitionConstructor() !== null;
+}
+
 function describeSpeechError(code: string): string {
   switch (code) {
     case 'not-allowed':
@@ -68,13 +73,21 @@ function describeSpeechError(code: string): string {
 interface UseSpeechRecognitionOptions {
   /** Called with the full transcript so far (interim results included). */
   onTranscript: (transcript: string) => void;
-  onError?: (message: string) => void;
+  /** A friendly message, plus the browser's error code (e.g. "no-speech"). */
+  onError?: (message: string, code: string) => void;
+  /**
+   * Called once listening stops (the speaker paused, `stop()` was called or
+   * an error ended it) with the final transcript, '' when nothing was heard.
+   * Not called after `abort()`.
+   */
+  onEnd?: (transcript: string) => void;
   lang?: string;
 }
 
 export function useSpeechRecognition({
   onTranscript,
   onError,
+  onEnd,
   lang = 'en-IN',
 }: UseSpeechRecognitionOptions) {
   const [isListening, setIsListening] = useState(false);
@@ -84,43 +97,58 @@ export function useSpeechRecognition({
   // Keep the latest callbacks without restarting recognition on every render.
   const onTranscriptRef = useLatestRef(onTranscript);
   const onErrorRef = useLatestRef(onError);
+  const onEndRef = useLatestRef(onEnd);
 
+  /** Stops listening and reports what was heard (onEnd). */
   const stop = useCallback(() => {
     recognitionRef.current?.stop();
+  }, []);
+
+  /** Stops listening and drops what was heard (no onEnd). */
+  const abort = useCallback(() => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    recognition?.abort();
+    setIsListening(false);
   }, []);
 
   const start = useCallback(() => {
     const Recognition = getSpeechRecognitionConstructor();
     if (!Recognition) {
-      onErrorRef.current?.("Voice input isn't supported in this browser.");
+      onErrorRef.current?.("Voice input isn't supported in this browser.", 'not-supported');
       return;
     }
 
-    recognitionRef.current?.abort();
+    const previous = recognitionRef.current;
+    recognitionRef.current = null;
+    previous?.abort();
     const recognition = new Recognition();
     recognition.lang = lang;
     recognition.interimResults = true;
     recognition.continuous = false;
+    let heard = '';
 
     recognition.onresult = (event) => {
       let transcript = '';
       for (let i = 0; i < event.results.length; i += 1) {
         transcript += event.results[i][0].transcript;
       }
-      onTranscriptRef.current(transcript.trim());
+      heard = transcript.trim();
+      onTranscriptRef.current(heard);
     };
 
     recognition.onerror = (event) => {
       if (event.error !== 'aborted') {
-        onErrorRef.current?.(describeSpeechError(event.error));
+        onErrorRef.current?.(describeSpeechError(event.error), event.error);
       }
     };
 
     recognition.onend = () => {
+      // Ended by abort(), or replaced by a newer start(): stay quiet.
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
       setIsListening(false);
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-      }
+      onEndRef.current?.(heard);
     };
 
     recognitionRef.current = recognition;
@@ -128,13 +156,21 @@ export function useSpeechRecognition({
       recognition.start();
       setIsListening(true);
     } catch {
+      recognitionRef.current = null;
       setIsListening(false);
-      onErrorRef.current?.('Voice input stopped. Please try again.');
+      onErrorRef.current?.('Voice input stopped. Please try again.', 'start-failed');
     }
-  }, [lang, onTranscriptRef, onErrorRef]);
+  }, [lang, onTranscriptRef, onErrorRef, onEndRef]);
 
   // Stop listening if the screen unmounts mid-dictation.
-  useEffect(() => () => recognitionRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      recognition?.abort();
+    },
+    [],
+  );
 
-  return {isSupported, isListening, start, stop};
+  return {isSupported, isListening, start, stop, abort};
 }

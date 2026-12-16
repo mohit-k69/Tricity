@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import type {ChatMessage} from '../../hooks/useRizzChat';
 import type {Car} from '../../types/car';
 import {AssistantMessage} from './AssistantMessage';
@@ -6,13 +6,15 @@ import {ChatComposer} from './ChatComposer';
 import {ChatEmptyState} from './ChatEmptyState';
 import {ChatErrorMessage} from './ChatErrorMessage';
 import {TypingIndicator} from './TypingIndicator';
+import {VoiceMode} from './VoiceMode';
 
 interface RizzAiScreenProps {
   messages: readonly ChatMessage[];
   isReplying: boolean;
-  onSendMessage: (text: string) => void;
+  /** Sends a question; resolves with Rizz's answer (null if nothing was sent). */
+  onSendMessage: (text: string) => Promise<ChatMessage | null>;
   /** Asks a failed question again (by the error message's id). */
-  onRetry: (errorId: string) => void;
+  onRetry: (errorId: string) => Promise<ChatMessage | null>;
   /** Same handler as the Explore cards (gated by requireAuth). */
   onBookTestDrive: (car: Car) => void;
   onShowMessage: (text: string, tone?: 'success') => void;
@@ -30,6 +32,7 @@ export function RizzAiScreen({
   onBookingOutcome,
 }: RizzAiScreenProps) {
   const hasMessages = messages.length > 0;
+  const [isVoiceOpen, setVoiceOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Keep the newest message in view as the conversation grows.
@@ -91,7 +94,21 @@ export function RizzAiScreen({
         )}
       </main>
 
-      <ChatComposer isReplying={isReplying} onSend={onSendMessage} onShowMessage={onShowMessage} />
+      <ChatComposer
+        isReplying={isReplying}
+        onSend={onSendMessage}
+        onOpenVoice={() => setVoiceOpen(true)}
+        onShowMessage={onShowMessage}
+      />
+
+      {isVoiceOpen ? (
+        <VoiceMode
+          isReplying={isReplying}
+          onSend={onSendMessage}
+          onRetry={onRetry}
+          onClose={() => setVoiceOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
