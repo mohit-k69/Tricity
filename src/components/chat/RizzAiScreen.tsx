@@ -106,6 +106,7 @@ export function RizzAiScreen({
           isReplying={isReplying}
           onSend={onSendMessage}
           onRetry={onRetry}
+          onBookTestDrive={onBookTestDrive}
           onClose={() => setVoiceOpen(false)}
         />
       ) : null}

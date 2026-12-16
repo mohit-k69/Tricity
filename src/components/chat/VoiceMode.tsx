@@ -9,7 +9,9 @@ import type {ChatMessage, ChatSendOptions} from '../../hooks/useRizzChat';
 import type {VoicePhase} from '../../utils/voiceOrb';
 import {speakableText, splitWords, wordIndexAt, type SpokenWord} from '../../utils/voiceText';
 import {APP_CONTENT_ID, SHEET_LAYER_ID} from '../layout/MobileContainer';
+import type {Car} from '../../types/car';
 import {Spinner} from '../ui/Spinner';
+import {VoiceCarOptions} from './VoiceCarOptions';
 import {VoiceOrb} from './VoiceOrb';
 
 /** How long a pause (ms) means the buyer has finished speaking. */
@@ -18,7 +20,9 @@ const END_OF_SPEECH_PAUSE_MS = 800;
 interface VoiceReply {
   text: string;
   words: SpokenWord[];
-  /** "See 3 cars in chat": what the reply added that only the chat can show. */
+  /** Cars from the reply: shown as cards in place of the reply's words. */
+  cars: Car[];
+  /** "Open the booking panel in chat": what only the chat can show. */
   extra: string | null;
   /** Set for a failed reply, so it can be asked again. */
   errorId?: string;
@@ -44,12 +48,15 @@ export function VoiceMode({
   isReplying,
   onSend,
   onRetry,
+  onBookTestDrive,
   onClose,
 }: {
   isReplying: boolean;
   /** The chat's own send: resolves with Rizz's answer, or null if nothing was sent. */
   onSend: (text: string, options?: ChatSendOptions) => Promise<ChatMessage | null>;
   onRetry: (errorId: string, options?: ChatSendOptions) => Promise<ChatMessage | null>;
+  /** Book Test Drive, as on the chat's car cards. */
+  onBookTestDrive: (car: Car) => void;
   onClose: () => void;
 }) {
   const [phase, setPhase] = useState<VoicePhase>('idle');
@@ -148,19 +155,20 @@ export function VoiceMode({
       }
       if (answer.role === 'error') {
         present(
-          {text: answer.text, words: splitWords(answer.text), extra: null, errorId: answer.id},
+          {
+            text: answer.text,
+            words: splitWords(answer.text),
+            cars: [],
+            extra: null,
+            errorId: answer.id,
+          },
           false,
         );
         return;
       }
       const text = speakableText(answer.text) || 'Here you go.';
-      const extra =
-        answer.cars.length > 0
-          ? `See ${answer.cars.length === 1 ? 'the car' : `${answer.cars.length} cars`} in chat`
-          : answer.bookingAction
-            ? 'Open the booking panel in chat'
-            : null;
-      present({text, words: splitWords(text), extra}, true);
+      const extra = answer.bookingAction ? 'Open the booking panel in chat' : null;
+      present({text, words: splitWords(text), cars: answer.cars, extra}, true);
     },
     [present],
   );
@@ -250,6 +258,13 @@ export function VoiceMode({
     void awaitAnswer(onRetry(reply.errorId, {voice: true}));
   };
 
+  /** From a car card: leave voice mode and start booking, as in the chat. */
+  const book = (car: Car) => {
+    onClose();
+    onBookTestDrive(car);
+  };
+
+  const showCars = (reply?.cars.length ?? 0) > 0;
   const layer = document.getElementById(SHEET_LAYER_ID) ?? document.body;
 
   return createPortal(
@@ -292,7 +307,11 @@ export function VoiceMode({
             tabIndex={-1}
             aria-hidden="true"
             onClick={handlePrimary}
-            className="h-[min(320px,82vw)] w-[min(320px,82vw)] cursor-pointer touch-manipulation rounded-full [-webkit-tap-highlight-color:transparent] focus:outline-none"
+            className={`${
+              showCars
+                ? 'h-[min(184px,46vw)] w-[min(184px,46vw)]'
+                : 'h-[min(320px,82vw)] w-[min(320px,82vw)]'
+            } cursor-pointer transition-[width,height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none touch-manipulation rounded-full [-webkit-tap-highlight-color:transparent] focus:outline-none`}
           >
             <VoiceOrb phase={phase} levelRef={levelRef} pulseRef={pulseRef} sceneRef={sceneRef} />
           </button>
@@ -327,7 +346,17 @@ export function VoiceMode({
             </p>
           ) : null}
 
-          {reply ? (
+          {reply && showCars ? (
+            <>
+              {/* Rizz still says the reply; the cars take the place of its words. */}
+              <p aria-live="polite" className="sr-only">
+                {reply.text}
+              </p>
+              <div className="mt-3 w-full">
+                <VoiceCarOptions cars={reply.cars} onBookTestDrive={book} onSeeAll={onClose} />
+              </div>
+            </>
+          ) : reply ? (
             <p
               aria-live="polite"
               className="mt-3 max-w-[32ch] text-[19px] font-medium leading-[1.45] tracking-[-0.01em]"
