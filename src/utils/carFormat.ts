@@ -47,6 +47,11 @@ export function carFullName(car: Pick<Car, 'year' | 'make' | 'model' | 'variant'
     .join(' ');
 }
 
+/** "2025 Hyundai Grand i10 Nios": the year and car, without the variant. */
+export function carYearTitle(car: Pick<Car, 'year' | 'make' | 'model'>): string {
+  return [car.year ? String(car.year) : null, car.make, car.model].filter(Boolean).join(' ');
+}
+
 /** The one metadata line on a card: "2023 · Petrol · Automatic". */
 export function carMetaLine(car: Pick<Car, 'year' | 'fuel_type' | 'transmission'>): string {
   return [car.year ? String(car.year) : null, car.fuel_type, car.transmission?.trim() || null]

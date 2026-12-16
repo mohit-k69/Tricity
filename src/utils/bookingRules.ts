@@ -71,6 +71,22 @@ export function formatBookingDate(value: string): string {
   return date ? BOOKING_DATE_FORMAT.format(date) : value;
 }
 
+/**
+ * How soon a booked day is, for a booking card: "Today", "Tomorrow" or
+ * "In 8 days". Null for a past or invalid date.
+ */
+export function daysUntilLabel(value: string, today: Date): string | null {
+  const date = fromDbDate(value);
+  if (!date) return null;
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  // Rounding absorbs the hour lost or gained on a daylight-saving change.
+  const days = Math.round((date.getTime() - start.getTime()) / 86_400_000);
+  if (days < 0) return null;
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return `In ${days} days`;
+}
+
 /** Returns the cleaned booking, or throws a BookingError saying what to fix. */
 export function validateNewBooking(input: NewBooking): NewBooking {
   const car_id = input.car_id?.trim();

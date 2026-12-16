@@ -20,18 +20,13 @@ import {BookingConfirmation, type ConfirmationKind} from '../booking/BookingConf
 import {TestDriveForm} from '../booking/BookTestDriveSheet';
 import {RescheduleForm} from '../booking/RescheduleForm';
 import {PrimaryButton} from '../ui/Button';
+import {ChatBookingsOverview} from './ChatBookingsOverview';
+import type {Finish, PanelResult} from './chatBookingTypes';
 import {FormError} from '../ui/Form';
 import {Spinner} from '../ui/Spinner';
 import {fieldClass} from '../ui/styles';
 
 type ShowMessage = (text: string, tone?: 'success') => void;
-
-/** What the panel ended with: a receipt for a saved change, or a short note. */
-type PanelResult =
-  {kind: ConfirmationKind; booking: Booking; carName: string} | {kind: 'note'; text: string};
-
-/** Done-callback shared by the booking and manage steps. */
-type Finish = (result: PanelResult) => void;
 
 const OUTCOME_LABELS: Record<ConfirmationKind, string> = {
   booked: 'Booking confirmed',
@@ -50,14 +45,6 @@ const PANEL_TITLES: Record<ChatBookingAction['type'], string> = {
   cancel: 'Cancel your test drive',
   view: 'Your test drives',
 };
-
-/** Small outlined action next to a booking in the list. */
-const ROW_ACTION_BUTTON =
-  'rounded-full border border-border-subtle px-2.5 py-1 text-[12px] font-semibold text-ink-primary transition-colors hover:border-border-hover hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25';
-
-/** Text-style button that asks Rizz for a new test drive. */
-const ASK_BUTTON =
-  'mt-2.5 text-[13px] font-semibold text-brand transition-colors hover:text-brand/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded';
 
 const SECONDARY_BUTTON =
   'flex h-9 w-full items-center justify-center rounded-2xl text-[14px] font-semibold text-ink-secondary transition-colors hover:text-ink-primary disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-primary/25';
@@ -107,6 +94,21 @@ export function ChatBookingPanel({
         carName={result.carName}
         kind={result.kind}
         className="mt-3"
+      />
+    );
+  }
+
+  // Signed in and asking to see their test drives: cards and clear choices,
+  // without a frame around them (cards inside a card read as clutter).
+  if (action.type === 'view' && auth.isReady && auth.user && !result) {
+    return (
+      <ChatBookingsOverview
+        action={action}
+        userId={auth.user.id}
+        idPrefix={panelId}
+        titleId={titleId}
+        onAsk={onAsk}
+        onDone={finish}
       />
     );
   }
@@ -293,9 +295,9 @@ function ChatSignIn({auth, idPrefix}: {auth: AuthState; idPrefix: string}) {
 const refOf = (booking: Booking) => bookingReference(booking.booking_id);
 
 /**
- * Reschedule, cancel or list the signed-in customer's own upcoming test
- * drives. The list ("view") offers Reschedule and Cancel on each one, and a
- * way to ask Rizz for a new test drive.
+ * Reschedule or cancel one of the signed-in customer's own upcoming test
+ * drives, when they asked for it in words. ("Manage Bookings" uses
+ * ChatBookingsOverview instead.)
  */
 function ManageBookings({
   action,
@@ -314,11 +316,8 @@ function ManageBookings({
   const {update} = useBookingMutations(userId);
   const [today] = useState(() => new Date());
   const [chosenId, setChosenId] = useState<string | null>(null);
-  // Set when the customer picks Reschedule or Cancel from the list.
-  const [listChoice, setListChoice] = useState<'reschedule' | 'cancel' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const errorId = `${idPrefix}-manage-error`;
-  const type = listChoice ?? action.type;
 
   if (isPending) {
     return (
@@ -351,19 +350,13 @@ function ManageBookings({
   const quoted = findByReference(data.bookings, action.bookingRef);
   const quotedMissing = Boolean(action.bookingRef) && !quoted;
 
-  if (quoted && type !== 'view' && quoted.status === 'cancelled') {
+  if (quoted && action.type !== 'view' && quoted.status === 'cancelled') {
     return (
       <p className="mt-2 text-[13.5px] leading-snug text-ink-secondary">
         Booking {refOf(quoted)} for {bookingCarName(carOf(quoted))} is already cancelled.
       </p>
     );
   }
-
-  const askForNewTestDrive = (
-    <button type="button" onClick={() => onAsk(NEW_TEST_DRIVE_PROMPT)} className={ASK_BUTTON}>
-      Book a new test drive
-    </button>
-  );
 
   if (upcoming.length === 0 && !quoted) {
     return (
@@ -373,59 +366,35 @@ function ManageBookings({
             ? `We couldn't find Booking ID ${action.bookingRef} in your account, and you have no upcoming test drives.`
             : "You don't have any upcoming test drives."}
         </p>
-        {askForNewTestDrive}
+        <button
+          type="button"
+          onClick={() => onAsk(NEW_TEST_DRIVE_PROMPT)}
+          className="mt-2 rounded text-[13px] font-semibold text-brand transition-colors hover:text-brand/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        >
+          Book a new test drive
+        </button>
       </div>
     );
   }
 
-  if (type === 'view') {
+  if (action.type === 'view') {
     const shown = quoted ? [quoted] : upcoming;
-    const isUpcoming = (booking: Booking) =>
-      upcoming.some((item) => item.booking_id === booking.booking_id);
-    const choose = (booking: Booking, choice: 'reschedule' | 'cancel') => {
-      setError(null);
-      setChosenId(booking.booking_id);
-      setListChoice(choice);
-    };
     return (
-      <div>
-        <ul className="mt-2 flex flex-col gap-2.5">
-          {quotedMissing ? (
-            <li className="text-[12.5px] text-ink-secondary">
-              No booking {action.bookingRef} in your account. Your upcoming test drives:
-            </li>
-          ) : null}
-          {shown.map((booking) => (
-            <li key={booking.booking_id} className="text-[13px] leading-snug text-ink-primary">
-              <span className="font-mono text-[12.5px] font-semibold">{refOf(booking)}</span>
-              {' · '}
-              {label(booking)}
-              {booking.status === 'cancelled' ? ' · Cancelled' : ''}
-              {isUpcoming(booking) ? (
-                <span className="mt-1.5 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => choose(booking, 'reschedule')}
-                    aria-label={`Reschedule ${refOf(booking)}`}
-                    className={ROW_ACTION_BUTTON}
-                  >
-                    Reschedule
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => choose(booking, 'cancel')}
-                    aria-label={`Cancel ${refOf(booking)}`}
-                    className={ROW_ACTION_BUTTON}
-                  >
-                    Cancel
-                  </button>
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-        {askForNewTestDrive}
-      </div>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {quotedMissing ? (
+          <li className="text-[12.5px] text-ink-secondary">
+            No booking {action.bookingRef} in your account. Your upcoming test drives:
+          </li>
+        ) : null}
+        {shown.map((booking) => (
+          <li key={booking.booking_id} className="text-[13px] leading-snug text-ink-primary">
+            <span className="font-mono text-[12.5px] font-semibold">{refOf(booking)}</span>
+            {' · '}
+            {label(booking)}
+            {booking.status === 'cancelled' ? ' · Cancelled' : ''}
+          </li>
+        ))}
+      </ul>
     );
   }
 
@@ -462,16 +431,7 @@ function ManageBookings({
   }
 
   const carName = bookingCarName(carOf(selected));
-  // Picked from the list: "back" returns to it.
-  const fromList = listChoice !== null;
-  const backToList = () => {
-    setError(null);
-    setListChoice(null);
-    setChosenId(null);
-  };
-  const canGoBack = fromList || upcoming.length > 1;
-  const goBack = () => (fromList ? backToList() : setChosenId(''));
-  const backLabel = fromList ? 'Back to your test drives' : 'Choose a different test drive';
+  const canGoBack = upcoming.length > 1;
   const heading = (
     <p className="mt-1.5 text-[13px] text-ink-primary">
       <span className="font-mono text-[12.5px] font-semibold">{refOf(selected)}</span>
@@ -480,19 +440,19 @@ function ManageBookings({
     </p>
   );
 
-  if (type === 'reschedule') {
+  if (action.type === 'reschedule') {
     return (
       <div>
         {heading}
         <RescheduleForm
           booking={selected}
           isBusy={update.isPending}
-          initialDate={fromList ? undefined : action.preferredDate}
-          initialCity={fromList ? undefined : action.showroomCity}
-          keepLabel={canGoBack ? backLabel : 'Keep current date'}
+          initialDate={action.preferredDate}
+          initialCity={action.showroomCity}
+          keepLabel={canGoBack ? 'Choose a different test drive' : 'Keep current date'}
           onCancel={() =>
             canGoBack
-              ? goBack()
+              ? setChosenId('')
               : onDone({kind: 'note', text: `Kept your test drive for ${carName} as it is.`})
           }
           onSubmit={async (updates) => {
@@ -542,12 +502,12 @@ function ManageBookings({
         disabled={update.isPending}
         onClick={() =>
           canGoBack
-            ? goBack()
+            ? setChosenId('')
             : onDone({kind: 'note', text: `Kept your test drive for ${carName}.`})
         }
         className={`mt-1 ${SECONDARY_BUTTON}`}
       >
-        {canGoBack ? backLabel : 'Keep it'}
+        {canGoBack ? 'Choose a different test drive' : 'Keep it'}
       </button>
     </div>
   );

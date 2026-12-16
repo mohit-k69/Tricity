@@ -4,6 +4,7 @@ import type {BookingStatus, BookingUpdates, ShowroomCity} from '../src/types/boo
 import {
   bookableDateRange,
   dbDateAfter,
+  daysUntilLabel,
   formatBookingDate,
   fromDbDate,
   isDbDate,
@@ -101,4 +102,14 @@ test('booking dates read naturally, and showroom cities are the three cities', (
   assert.equal(isShowroomCity('Mohali'), true);
   assert.equal(isShowroomCity('Delhi'), false);
   assert.equal(isShowroomCity(undefined), false);
+});
+
+test('days-until label for booking cards', () => {
+  const today = new Date(2026, 11, 16, 18, 30);
+  assert.equal(daysUntilLabel('2026-12-16', today), 'Today');
+  assert.equal(daysUntilLabel('2026-12-17', today), 'Tomorrow');
+  assert.equal(daysUntilLabel('2026-12-24', today), 'In 8 days');
+  assert.equal(daysUntilLabel('2027-01-05', today), 'In 20 days');
+  assert.equal(daysUntilLabel('2026-12-15', today), null);
+  assert.equal(daysUntilLabel('not a date', today), null);
 });

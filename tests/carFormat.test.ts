@@ -5,6 +5,7 @@ import {
   carLocation,
   carMetaLine,
   carTitle,
+  carYearTitle,
   formatEfficiency,
   formatPriceFull,
   formatPriceLakh,
@@ -109,4 +110,12 @@ test('location never repeats the city', () => {
   );
   assert.equal(carLocation({sector_location: null, city: 'Panchkula'}), 'Panchkula');
   assert.equal(carLocation({sector_location: '  ', city: 'Panchkula'}), 'Panchkula');
+});
+
+test('car year title: year, make and model without the variant', () => {
+  assert.equal(
+    carYearTitle({year: 2025, make: 'Hyundai', model: 'Grand i10 Nios'}),
+    '2025 Hyundai Grand i10 Nios',
+  );
+  assert.equal(carYearTitle({year: 0, make: 'Honda', model: 'Amaze'}), 'Honda Amaze');
 });

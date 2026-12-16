@@ -5,6 +5,7 @@ import {
   bookingCarName,
   bookingReference,
   findByReference,
+  manageBookingsQuestion,
   matchBooking,
   upcomingBookings,
 } from '../src/utils/chatBooking.ts';
@@ -68,4 +69,17 @@ test('Booking ID: a short TD- code from the booking id, found however it is type
   assert.equal(findByReference(list, 'TD-00000000'), null);
   assert.equal(findByReference(list, 'TD-1A'), null, 'too short to be sure');
   assert.equal(findByReference(list, undefined), null);
+});
+
+test('the question under the booking cards fits one card or several', () => {
+  assert.match(manageBookingsQuestion(1), /^The card above shows your current booking\./);
+  assert.match(
+    manageBookingsQuestion(1),
+    /reschedule it, cancel it, or book another test drive\?$/,
+  );
+  assert.match(manageBookingsQuestion(2), /^The cards above show your current bookings\./);
+  assert.match(
+    manageBookingsQuestion(2),
+    /reschedule or cancel one, or book another test drive\?$/,
+  );
 });

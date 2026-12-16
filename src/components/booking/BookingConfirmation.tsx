@@ -95,7 +95,8 @@ export function BookingConfirmation({
   );
 }
 
-function CopyButton({text}: {text: string}) {
+/** Copies a Booking ID, then shows "Copied". Hidden where the clipboard isn't available. */
+export function CopyButton({text}: {text: string}) {
   const [copied, setCopied] = useState(false);
   if (typeof navigator === 'undefined' || !navigator.clipboard) return null;
   return (

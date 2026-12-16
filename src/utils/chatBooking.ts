@@ -59,6 +59,13 @@ export function matchBooking(
   return matches.length === 1 ? matches[0] : null;
 }
 
+/** The question under the booking cards in the chat, for one card or several. */
+export function manageBookingsQuestion(count: number): string {
+  return count === 1
+    ? 'The card above shows your current booking. Would you like to reschedule it, cancel it, or book another test drive?'
+    : 'The cards above show your current bookings. Would you like to reschedule or cancel one, or book another test drive?';
+}
+
 /** "Honda Amaze" for a booking's car (a fallback when the car isn't known). */
 export function bookingCarName(car: CarLabel | undefined | null): string {
   const name = [car?.make, car?.model].filter(Boolean).join(' ');
