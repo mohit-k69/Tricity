@@ -1,0 +1,132 @@
+.root {
+  --rizz-accent: #8a5a2b;
+  --rizz-ink: #1f1f1f;
+  /* 4.9:1 on white: meets WCAG AA for the 13-15px hint and subtitle text. */
+  --rizz-muted: #75706b;
+  --rizz-line: #e6e2dd;
+  --rizz-tint: #f4f1ed;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 0 20px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--rizz-tint);
+  color: var(--rizz-accent);
+  margin-bottom: 20px;
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--rizz-ink);
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  margin: 6px 0 32px;
+  font-size: 15px;
+  color: var(--rizz-muted);
+}
+
+.options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid var(--rizz-line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--rizz-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.option:hover:not(:disabled) {
+  border-color: var(--rizz-accent);
+  background: #fdfbf9;
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--rizz-accent);
+  outline-offset: 2px;
+}
+
+.option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.optionIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--rizz-tint);
+  color: var(--rizz-accent);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.optionTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--rizz-ink);
+  overflow-wrap: anywhere;
+}
+
+.optionHint {
+  font-size: 13px;
+  color: var(--rizz-muted);
+  overflow-wrap: anywhere;
+}
+
+.chevron {
+  flex: none;
+  color: var(--rizz-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option {
+    transition: none;
+  }
+}
