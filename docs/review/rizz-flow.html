@@ -1,0 +1,458 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 1800px;
+        height: 945px;
+        background: #ffffff;
+        font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+        color: #1f1a14;
+        position: relative;
+      }
+      .title {
+        position: absolute;
+        left: 50px;
+        top: 26px;
+        font-size: 38px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+      }
+      .subtitle {
+        position: absolute;
+        left: 52px;
+        top: 76px;
+        font-size: 20px;
+        color: #5b5146;
+      }
+      .box {
+        position: absolute;
+        width: 300px;
+        height: 172px;
+        border-radius: 18px;
+        padding: 16px 18px;
+        border: 3px solid;
+      }
+      .box h3 {
+        font-size: 23px;
+        font-weight: 800;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .box p {
+        font-size: 18.5px;
+        line-height: 1.38;
+      }
+      .num {
+        display: inline-flex;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        font-weight: 800;
+        color: #fff;
+        flex-shrink: 0;
+      }
+      .phone {
+        background: #fbf3ea;
+        border-color: #8b5a2b;
+      }
+      .phone .num {
+        background: #8b5a2b;
+      }
+      .server {
+        background: #edf3fc;
+        border-color: #2f62ad;
+      }
+      .server .num {
+        background: #2f62ad;
+      }
+      .ai {
+        background: #f1ecfb;
+        border-color: #6a43b8;
+      }
+      .ai .num {
+        background: #6a43b8;
+      }
+      .warn {
+        position: absolute;
+        top: -17px;
+        right: -14px;
+        background: #d93025;
+        color: #fff;
+        font-weight: 800;
+        font-size: 17px;
+        border-radius: 16px;
+        padding: 4px 11px;
+        border: 3px solid #fff;
+      }
+      .toolbox {
+        position: absolute;
+        left: 1480px;
+        top: 118px;
+        width: 290px;
+        height: 742px;
+        border: 3px dashed #6a43b8;
+        border-radius: 22px;
+        background: #faf8fe;
+        padding: 16px;
+      }
+      .toolbox .head {
+        font-size: 23px;
+        font-weight: 800;
+        color: #4b2e8c;
+      }
+      .toolbox .sub {
+        font-size: 16.5px;
+        color: #5b5146;
+        margin: 4px 0 12px;
+        line-height: 1.3;
+      }
+      .tool {
+        position: relative;
+        background: #fff;
+        border: 2.5px solid #6a43b8;
+        border-radius: 14px;
+        padding: 12px 14px;
+        margin-bottom: 16px;
+      }
+      .tool h4 {
+        font-size: 20px;
+        font-weight: 800;
+        margin-bottom: 5px;
+      }
+      .tool p {
+        font-size: 17px;
+        line-height: 1.35;
+      }
+      .tool .warn {
+        top: -14px;
+        right: -10px;
+      }
+      .panel {
+        position: absolute;
+        left: 50px;
+        top: 340px;
+        width: 1190px;
+        height: 312px;
+        border-radius: 20px;
+        background: #fff5f4;
+        border: 3px solid #e2a19b;
+        padding: 18px 26px;
+      }
+      .panel h3 {
+        font-size: 24px;
+        font-weight: 800;
+        color: #a11d14;
+        margin-bottom: 10px;
+      }
+      .panel ul {
+        list-style: none;
+        columns: 2;
+        column-gap: 40px;
+      }
+      .panel li {
+        font-size: 18px;
+        line-height: 1.38;
+        margin-bottom: 11px;
+        break-inside: avoid;
+        display: flex;
+        gap: 10px;
+      }
+      .panel li b.tag {
+        background: #d93025;
+        color: #fff;
+        border-radius: 12px;
+        padding: 1px 9px;
+        font-size: 16px;
+        height: 26px;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+      .legend {
+        position: absolute;
+        left: 50px;
+        top: 893px;
+        font-size: 18px;
+        color: #3d352c;
+        display: flex;
+        gap: 30px;
+        align-items: center;
+      }
+      .chip {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border: 3px solid;
+        vertical-align: -4px;
+        margin-right: 8px;
+      }
+      svg {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+      .lbl {
+        font-size: 17px;
+        font-weight: 700;
+        fill: #3d352c;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="title">How Rizz answers one message</div>
+    <div class="subtitle">
+      Follow the numbers 1 → 8. Example: you type “Black SUV under 15 lakh”. Red badges mark the
+      problems listed in the middle.
+    </div>
+
+    <svg width="1800" height="945">
+      <defs>
+        <marker id="a" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto">
+          <path d="M0,0 L12,6 L0,12 z" fill="#3d352c" />
+        </marker>
+        <marker id="p" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto">
+          <path d="M0,0 L12,6 L0,12 z" fill="#6a43b8" />
+        </marker>
+      </defs>
+      <!-- top row left to right -->
+      <line
+        x1="352"
+        y1="210"
+        x2="404"
+        y2="210"
+        stroke="#3d352c"
+        stroke-width="4"
+        marker-end="url(#a)"
+      />
+      <line
+        x1="712"
+        y1="210"
+        x2="764"
+        y2="210"
+        stroke="#3d352c"
+        stroke-width="4"
+        marker-end="url(#a)"
+      />
+      <line
+        x1="1072"
+        y1="210"
+        x2="1124"
+        y2="210"
+        stroke="#3d352c"
+        stroke-width="4"
+        marker-end="url(#a)"
+      />
+      <!-- AI to toolbox and back -->
+      <line
+        x1="1432"
+        y1="185"
+        x2="1474"
+        y2="185"
+        stroke="#6a43b8"
+        stroke-width="4"
+        marker-end="url(#p)"
+      />
+      <line
+        x1="1476"
+        y1="245"
+        x2="1436"
+        y2="245"
+        stroke="#6a43b8"
+        stroke-width="4"
+        marker-end="url(#p)"
+      />
+      <!-- AI down to step 5 -->
+      <line
+        x1="1280"
+        y1="300"
+        x2="1280"
+        y2="680"
+        stroke="#3d352c"
+        stroke-width="4"
+        marker-end="url(#a)"
+      />
+      <rect
+        x="1296"
+        y="452"
+        width="160"
+        height="60"
+        rx="10"
+        fill="#ffffff"
+        stroke="#c9c1b6"
+        stroke-width="2"
+      />
+      <text x="1308" y="477" class="lbl">no more lookups</text>
+      <text x="1308" y="501" class="lbl">→ write reply</text>
+      <!-- bottom row right to left -->
+      <line
+        x1="1128"
+        y1="770"
+        x2="1076"
+        y2="770"
+        stroke="#3d352c"
+        stroke-width="4"
+        marker-end="url(#a)"
+      />
+      <line
+        x1="768"
+        y1="770"
+        x2="716"
+        y2="770"
+        stroke="#3d352c"
+        stroke-width="4"
+        marker-end="url(#a)"
+      />
+      <line
+        x1="408"
+        y1="770"
+        x2="356"
+        y2="770"
+        stroke="#3d352c"
+        stroke-width="4"
+        marker-end="url(#a)"
+      />
+    </svg>
+
+    <!-- Row 1 -->
+    <div class="box phone" style="left: 50px; top: 124px">
+      <h3><span class="num">1</span>You ask</h3>
+      <p>Type it, tap a button or say it out loud. “Black SUV under 15 lakh.”</p>
+    </div>
+    <div class="box phone" style="left: 410px; top: 124px">
+      <h3><span class="num">2</span>App sends it</h3>
+      <p>Your question plus your last 16 messages, so Rizz remembers the chat.</p>
+    </div>
+    <div class="box server" style="left: 770px; top: 124px">
+      <span class="warn">⚠ A</span>
+      <h3><span class="num">3</span>Server gatekeeper</h3>
+      <p>Adds Rizz's rulebook and today's date. Spots “Manage Bookings” and rude words.</p>
+    </div>
+    <div class="box ai" style="left: 1130px; top: 124px">
+      <span class="warn">⚠ C</span>
+      <h3><span class="num">4</span>AI thinks</h3>
+      <p>“Can I answer now, or do I need facts first?” Up to 4 rounds of looking things up.</p>
+    </div>
+
+    <!-- Toolbox -->
+    <div class="toolbox">
+      <div class="head">Rizz's toolbox</div>
+      <div class="sub">The AI picks the tool it needs. It sees only what these return.</div>
+      <div class="tool">
+        <span class="warn">⚠ B</span>
+        <h4>🚗 Find cars</h4>
+        <p>
+          Searches the car list by filters (price, fuel, city, colour) or by meaning (“good for
+          hills”). Gives back up to 5 cars.
+        </p>
+      </div>
+      <div class="tool">
+        <h4>📄 Check dealer rules</h4>
+        <p>
+          Finds the 4 paragraphs of policy closest to the question (refunds, warranty, finance).
+        </p>
+      </div>
+      <div class="tool">
+        <h4>📅 My test drives</h4>
+        <p>Reads only your own bookings, and only when you're signed in.</p>
+      </div>
+    </div>
+
+    <!-- Problems panel -->
+    <div class="panel">
+      <h3>⚠ What needs fixing</h3>
+      <ul>
+        <li>
+          <b class="tag">A</b
+          ><span
+            ><b>Fix first:</b> anyone calling the server directly can slip in fake “rules” and
+            change how Rizz behaves.</span
+          >
+        </li>
+        <li>
+          <b class="tag">B</b
+          ><span
+            >Car search returns the 5 <b>cheapest</b> matches, not the 5 <b>best</b>. “Black SUV”
+            can miss a black SUV.</span
+          >
+        </li>
+        <li>
+          <b class="tag">C</b
+          ><span
+            >If the AI keeps looking things up, it runs out of rounds and gives no proper
+            answer.</span
+          >
+        </li>
+        <li>
+          <b class="tag">D</b
+          ><span
+            >“Sources” are never checked, so they can be wrong. Private owner reviews are sent to
+            the phone.</span
+          >
+        </li>
+        <li>
+          <b class="tag">E</b
+          ><span
+            >Booking rules (car is available, date is within 60 days) are checked only in the app,
+            not on the server.</span
+          >
+        </li>
+        <li>
+          <b class="tag">–</b
+          ><span
+            >Not built yet: hybrid search, re-ranking, live typing (streaming), notifications.</span
+          >
+        </li>
+      </ul>
+    </div>
+
+    <!-- Row 3 (right to left) -->
+    <div class="box ai" style="left: 1130px; top: 684px">
+      <h3><span class="num">5</span>AI writes reply</h3>
+      <p>
+        A short opener, which cars to show, one follow-up question, sources, maybe a booking form.
+      </p>
+    </div>
+    <div class="box server" style="left: 770px; top: 684px">
+      <span class="warn">⚠ D</span>
+      <h3><span class="num">6</span>Server tidies up</h3>
+      <p>Shows only cars it really found. Opens a booking form only for available cars.</p>
+    </div>
+    <div class="box phone" style="left: 410px; top: 684px">
+      <span class="warn">⚠ E</span>
+      <h3><span class="num">7</span>App re-checks</h3>
+      <p>Re-reads each car live and drops any that are sold or no longer exist.</p>
+    </div>
+    <div class="box phone" style="left: 50px; top: 684px">
+      <h3><span class="num">8</span>You see it</h3>
+      <p>Text, car cards, a booking form and sources. In voice mode Rizz also reads it aloud.</p>
+    </div>
+
+    <div class="legend">
+      <span
+        ><i class="chip" style="background: #fbf3ea; border-color: #8b5a2b"></i>On your phone (the
+        app)</span
+      >
+      <span
+        ><i class="chip" style="background: #edf3fc; border-color: #2f62ad"></i>Our server
+        (Supabase)</span
+      >
+      <span
+        ><i class="chip" style="background: #f1ecfb; border-color: #6a43b8"></i>The AI model (via
+        OpenRouter)</span
+      >
+      <span><b style="color: #d93025">⚠ red badge</b> = known problem</span>
+    </div>
+  </body>
+</html>
