@@ -30,6 +30,8 @@ interface ExploreScreenProps {
   onOpenDetail: (detail: ExploreDetail) => void;
   onCloseDetail: () => void;
   notifications: readonly TestDriveNotification[];
+  onMarkNotificationRead: (id: string) => void;
+  onMarkAllNotificationsRead: () => void;
   onProfilePress: () => void;
   profileInitials: string | null;
   /** One sort choice shared by every list (city page and single-city Explore). */
@@ -48,6 +50,8 @@ export function ExploreScreen({
   onOpenDetail,
   onCloseDetail,
   notifications,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
   onProfilePress,
   profileInitials,
   listSort,
@@ -158,6 +162,8 @@ export function ExploreScreen({
       <NotificationsScreen
         ref={detailScrollRef}
         notifications={notifications}
+        onMarkRead={onMarkNotificationRead}
+        onMarkAllRead={onMarkAllNotificationsRead}
         onBack={onCloseDetail}
       />
     ) : (

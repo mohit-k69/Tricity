@@ -14,18 +14,15 @@ import {Toast, useToast} from './components/layout/Toast';
 import {RizzGuide} from './components/onboarding/RizzGuide';
 import {ProfileSheet} from './components/profile/ProfileSheet';
 import {useAuth} from './context/AuthContext';
+import {useBookingNotifications} from './hooks/useBookingNotifications';
 import {useExploreDetail} from './hooks/useExploreDetail';
 import {useFirstVisitGuide} from './hooks/useFirstVisitGuide';
 import {useRizzChat} from './hooks/useRizzChat';
 import {useTestDriveBooking} from './hooks/useTestDriveBooking';
 import type {CarCityFilter, CarSortOption} from './types/car';
 import {BOTTOM_NAV_TABS, type BottomNavTab} from './types/explore';
-import type {TestDriveNotification} from './types/notification';
 import {initialsFor} from './utils/authValidation';
 import {shouldClearChat} from './utils/chatSession';
-
-/** Test-drive updates will come from the bookings backend; empty until then. */
-const NO_NOTIFICATIONS: readonly TestDriveNotification[] = [];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<BottomNavTab>('explore');
@@ -50,6 +47,7 @@ export default function App() {
     if (shouldClearChat(chatOwnerRef.current, userId)) clearChat();
     chatOwnerRef.current = userId;
   }, [userId, clearChat]);
+  const bookingNotifications = useBookingNotifications(userId);
   const guide = useFirstVisitGuide({
     isOnRizzAi: activeTab === 'rizz-ai',
     isExploreHomeCalm: activeTab === 'explore' && !exploreDetail.isOpen && !auth.isLoginOpen,
@@ -86,7 +84,9 @@ export default function App() {
               isDetailOpen={exploreDetail.isOpen}
               onOpenDetail={exploreDetail.open}
               onCloseDetail={exploreDetail.close}
-              notifications={NO_NOTIFICATIONS}
+              notifications={bookingNotifications.notifications}
+              onMarkNotificationRead={bookingNotifications.markOneRead}
+              onMarkAllNotificationsRead={bookingNotifications.markAllRead}
               onProfilePress={auth.openLogin}
               profileInitials={
                 auth.user ? initialsFor(auth.user.name, auth.user.email) || '?' : null
