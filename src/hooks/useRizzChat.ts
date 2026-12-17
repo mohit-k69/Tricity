@@ -26,6 +26,10 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
   // Read inside callbacks so a send never works from a stale conversation.
   const messagesRef = useLatestRef(messages);
   const isReplyingRef = useRef(false);
+  // Bumped by clear(): a reply that was on its way for the old conversation is dropped.
+  const conversationRef = useRef(0);
+  // Changes on every clear(), so the chat screen can start completely fresh.
+  const [conversationKey, setConversationKey] = useState(0);
 
   /** Asks Rizz and adds the answer (or an error) to the chat; resolves with that message. */
   const ask = useCallback(
@@ -34,6 +38,7 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
       history: ChatTurn[],
       options?: ChatSendOptions,
     ): Promise<ChatMessage> => {
+      const conversation = conversationRef.current;
       isReplyingRef.current = true;
       setIsReplying(true);
       let answer: ChatMessage;
@@ -52,9 +57,13 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
         const text = userMessage(caught, "Couldn't reach Rizz AI. Please try again.");
         answer = {id: nextMessageId(), role: 'error', text, question};
       } finally {
-        isReplyingRef.current = false;
-        setIsReplying(false);
+        if (conversationRef.current === conversation) {
+          isReplyingRef.current = false;
+          setIsReplying(false);
+        }
       }
+      // The chat was cleared (sign-out) while waiting: never show this reply.
+      if (conversationRef.current !== conversation) return answer;
       setMessages((current) => [...current, answer]);
       return answer;
     },
@@ -115,5 +124,25 @@ export function useRizzChat(sendReply: SendReply = sendChatMessage) {
     );
   }, []);
 
-  return {messages, isReplying, sendMessage, retry, recordBookingOutcome};
+  /**
+   * Wipes the whole conversation (e.g. on sign-out), so the next person on
+   * this device starts with an empty chat. A reply still on its way is dropped.
+   */
+  const clear = useCallback(() => {
+    conversationRef.current += 1;
+    isReplyingRef.current = false;
+    setIsReplying(false);
+    setMessages([]);
+    setConversationKey((key) => key + 1);
+  }, []);
+
+  return {
+    messages,
+    isReplying,
+    sendMessage,
+    retry,
+    recordBookingOutcome,
+    clear,
+    conversationKey,
+  };
 }

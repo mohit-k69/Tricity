@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {useRef, useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import {BookTestDriveSheet} from './components/booking/BookTestDriveSheet';
 import {RizzAiScreen} from './components/chat/RizzAiScreen';
 import {ExploreScreen} from './components/explore/ExploreScreen';
@@ -22,6 +22,7 @@ import type {CarCityFilter, CarSortOption} from './types/car';
 import {BOTTOM_NAV_TABS, type BottomNavTab} from './types/explore';
 import type {TestDriveNotification} from './types/notification';
 import {initialsFor} from './utils/authValidation';
+import {shouldClearChat} from './utils/chatSession';
 
 /** Test-drive updates will come from the bookings backend; empty until then. */
 const NO_NOTIFICATIONS: readonly TestDriveNotification[] = [];
@@ -38,6 +39,17 @@ export default function App() {
   const {toast, showToast} = useToast();
   const auth = useAuth();
   const booking = useTestDriveBooking(auth);
+
+  // Signing out (or switching account) wipes the Rizz chat, so the next
+  // person on this device never sees the previous user's conversation.
+  // Runs before paint, so the old chat is never shown after sign-out.
+  const userId = auth.user?.id ?? null;
+  const chatOwnerRef = useRef(userId);
+  const clearChat = rizzChat.clear;
+  useLayoutEffect(() => {
+    if (shouldClearChat(chatOwnerRef.current, userId)) clearChat();
+    chatOwnerRef.current = userId;
+  }, [userId, clearChat]);
   const guide = useFirstVisitGuide({
     isOnRizzAi: activeTab === 'rizz-ai',
     isExploreHomeCalm: activeTab === 'explore' && !exploreDetail.isOpen && !auth.isLoginOpen,
@@ -84,7 +96,7 @@ export default function App() {
               onBookTestDrive={booking.bookTestDrive}
             />,
             <RizzAiScreen
-              key="rizz-ai"
+              key={`rizz-ai-${rizzChat.conversationKey}`}
               messages={rizzChat.messages}
               isReplying={rizzChat.isReplying}
               onSendMessage={rizzChat.sendMessage}
