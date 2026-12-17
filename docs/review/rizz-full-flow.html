@@ -1,0 +1,813 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Rizz AI: the full journey of one message</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 2560px;
+        font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+        color: #1f1a14;
+        background: #fff;
+        padding: 34px 40px 30px;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-bottom: 18px;
+      }
+      h1 {
+        font-size: 40px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+      }
+      .lead {
+        font-size: 19px;
+        color: #4a4036;
+        margin-top: 6px;
+      }
+      .legend {
+        display: flex;
+        gap: 22px;
+        font-size: 16px;
+        color: #3d352c;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        max-width: 760px;
+      }
+      .chip {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        border: 3px solid;
+        vertical-align: -3px;
+        margin-right: 6px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 330px 44px 410px 44px 330px 44px 400px 44px 380px 44px 390px;
+        align-items: start;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+      }
+      .gut {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 14px;
+        font-size: 34px;
+        font-weight: 800;
+        color: #3d352c;
+      }
+      .gut small {
+        font-size: 13px;
+        font-weight: 700;
+        text-align: center;
+        line-height: 1.2;
+        margin-top: 4px;
+        color: #6a43b8;
+      }
+
+      .phase {
+        border-radius: 14px;
+        padding: 10px 14px;
+        color: #fff;
+        margin-bottom: 12px;
+      }
+      .phase b {
+        display: block;
+        font-size: 13px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        opacity: 0.85;
+      }
+      .phase span {
+        font-size: 21px;
+        font-weight: 800;
+      }
+      .phone .phase {
+        background: #8b5a2b;
+      }
+      .server .phase {
+        background: #2f62ad;
+      }
+      .ai .phase {
+        background: #6a43b8;
+      }
+
+      .card {
+        position: relative;
+        border-radius: 13px;
+        border: 2.5px solid;
+        padding: 10px 13px 11px;
+      }
+      .phone .card {
+        background: #fbf3ea;
+        border-color: #8b5a2b;
+      }
+      .server .card {
+        background: #edf3fc;
+        border-color: #2f62ad;
+      }
+      .ai .card {
+        background: #f3effc;
+        border-color: #6a43b8;
+      }
+      .card.q {
+        background: #fffbea !important;
+        border-color: #c99a00 !important;
+        border-style: solid;
+      }
+      .h {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 17.5px;
+        font-weight: 800;
+        margin-bottom: 4px;
+        line-height: 1.2;
+      }
+      .n {
+        flex-shrink: 0;
+        display: inline-flex;
+        min-width: 30px;
+        height: 30px;
+        padding: 0 6px;
+        border-radius: 15px;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 15px;
+        font-weight: 800;
+      }
+      .phone .n {
+        background: #8b5a2b;
+      }
+      .server .n {
+        background: #2f62ad;
+      }
+      .ai .n {
+        background: #6a43b8;
+      }
+      .card.q .n {
+        background: #b07f00;
+      }
+      .card p {
+        font-size: 14.5px;
+        line-height: 1.38;
+      }
+      .card p + p {
+        margin-top: 4px;
+      }
+      .card ul {
+        font-size: 14.5px;
+        line-height: 1.38;
+        padding-left: 18px;
+        margin-top: 2px;
+      }
+      .ex {
+        font-style: italic;
+        color: #5b4a37;
+      }
+      .tech {
+        margin-top: 6px;
+        font-family: Consolas, 'Courier New', monospace;
+        font-size: 12px;
+        color: #6b6259;
+      }
+      .yes,
+      .no,
+      .stop {
+        font-size: 14px;
+        line-height: 1.35;
+        margin-top: 4px;
+        padding: 3px 8px;
+        border-radius: 7px;
+      }
+      .yes {
+        background: #e5f4e8;
+        color: #1d5e2a;
+      }
+      .no {
+        background: #eef0f3;
+        color: #33414f;
+      }
+      .stop {
+        background: #fde4e2;
+        color: #9c1c12;
+        font-weight: 600;
+      }
+      .warn {
+        position: absolute;
+        top: -12px;
+        right: -9px;
+        background: #d93025;
+        color: #fff;
+        font-weight: 800;
+        font-size: 13.5px;
+        border-radius: 12px;
+        padding: 2px 9px;
+        border: 2.5px solid #fff;
+      }
+      .down {
+        text-align: center;
+        font-size: 20px;
+        line-height: 22px;
+        height: 22px;
+        color: #3d352c;
+        font-weight: 800;
+      }
+      .loopback {
+        margin-top: 8px;
+        border: 2.5px dashed #6a43b8;
+        border-radius: 12px;
+        padding: 8px 12px;
+        font-size: 14.5px;
+        color: #4b2e8c;
+        font-weight: 600;
+        background: #faf8fe;
+        line-height: 1.38;
+      }
+      .sub {
+        border-top: 1.5px dashed #9b86d1;
+        margin-top: 6px;
+        padding-top: 6px;
+      }
+      .sub b {
+        color: #4b2e8c;
+      }
+
+      .bottom {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 26px;
+        margin-top: 22px;
+      }
+      .issues {
+        border: 3px solid #e2a19b;
+        background: #fff5f4;
+        border-radius: 16px;
+        padding: 14px 20px;
+      }
+      .issues h2 {
+        font-size: 21px;
+        color: #a11d14;
+        margin-bottom: 8px;
+      }
+      .issues ul {
+        list-style: none;
+        columns: 2;
+        column-gap: 30px;
+      }
+      .issues li {
+        font-size: 15px;
+        line-height: 1.38;
+        margin-bottom: 7px;
+        break-inside: avoid;
+        display: flex;
+        gap: 8px;
+      }
+      .tag {
+        background: #d93025;
+        color: #fff;
+        border-radius: 10px;
+        padding: 0 8px;
+        font-size: 13px;
+        font-weight: 800;
+        height: 21px;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+      .notes {
+        border: 3px solid #d8cfc4;
+        background: #faf8f5;
+        border-radius: 16px;
+        padding: 14px 20px;
+      }
+      .notes h2 {
+        font-size: 21px;
+        margin-bottom: 8px;
+      }
+      .notes li {
+        font-size: 15px;
+        line-height: 1.38;
+        margin: 0 0 6px 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <div>
+        <h1>Rizz AI: from “you send a message” to “Rizz replies”, every step</h1>
+        <div class="lead">
+          Read the columns left to right and the steps top to bottom (numbers 1 → 32). Example used
+          throughout: <b>“Black SUV under 20 lakh”</b>. Yellow cards are decisions.
+        </div>
+      </div>
+      <div class="legend">
+        <span
+          ><i class="chip" style="background: #fbf3ea; border-color: #8b5a2b"></i>Your phone (the
+          app)</span
+        >
+        <span
+          ><i class="chip" style="background: #edf3fc; border-color: #2f62ad"></i>Our server
+          (Supabase Edge Function)</span
+        >
+        <span
+          ><i class="chip" style="background: #f3effc; border-color: #6a43b8"></i>AI model and
+          lookups</span
+        >
+        <span><i class="chip" style="background: #fffbea; border-color: #c99a00"></i>Decision</span>
+        <span><b style="color: #d93025">⚠ red badge</b> = known problem (list at the bottom)</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- ===== Column 1: phone, sending ===== -->
+      <div class="col phone">
+        <div class="phase"><b>Part 1 · Your phone</b><span>Sending the message</span></div>
+
+        <div class="card">
+          <div class="h"><span class="n">1</span>You send a message</div>
+          <p>
+            Typed, tapped (“Begin your car journey”, “Manage Bookings”) or spoken in Voice mode
+            (speech turned into text, Indian English).
+          </p>
+          <p class="ex">“Black SUV under 20 lakh”</p>
+          <div class="no">Ignored if empty, or if Rizz is still answering the last one.</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">2</span>The chat updates</div>
+          <p>
+            Your bubble appears, any unanswered error bubble is removed, and the “typing…” dots
+            start.
+          </p>
+          <div class="tech">useRizzChat.sendMessage</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">3</span>The app packs your chat history</div>
+          <ul>
+            <li>Your earlier messages and Rizz's replies (error bubbles left out).</li>
+            <li>
+              Each Rizz reply gets a note of what was on screen, e.g.
+              <span class="ex">[Cars shown: 2025 Honda Amaze (id CAR-012)]</span>,
+              <span class="ex">[Booking panel shown: book]</span>,
+              <span class="ex">[Booking confirmed: TD-1A2B3C4D …]</span>
+            </li>
+            <li>Keeps the last 16 messages, each cut to 2,000 characters.</li>
+            <li>Adds a “voice” flag if you spoke.</li>
+          </ul>
+          <div class="tech">chatService.toHistory / buildChatBody</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">4</span>The app sends it to the server</div>
+          <p>Sent over the internet to <b>functions/v1/chat</b> with:</p>
+          <ul>
+            <li>the public app key, and</li>
+            <li>your login token (or the public key again if you're a guest).</li>
+          </ul>
+          <p>The app waits at most <b>60 seconds</b>.</p>
+          <div class="tech">chatService.sendMessage</div>
+        </div>
+      </div>
+
+      <div class="gut">➜</div>
+
+      <!-- ===== Column 2: server, getting ready ===== -->
+      <div class="col server">
+        <div class="phase"><b>Part 2 · Our server</b><span>Getting ready</span></div>
+
+        <div class="card q">
+          <div class="h"><span class="n">5</span>Is this just a browser pre-check?</div>
+          <div class="yes">Yes → reply “OK” and stop (no AI involved).</div>
+          <div class="no">No → continue.</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">6</span>Are the server's keys set up?</div>
+          <p>Database address, database admin key, AI (OpenRouter) key.</p>
+          <div class="stop">No → error 500 “Server configuration incomplete”. Stop.</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <span class="warn">⚠ A</span>
+          <div class="h"><span class="n">7</span>Read the messages</div>
+          <p>
+            Keeps the last 20 messages (or a single message). Message types are <b>not</b> checked.
+          </p>
+          <div class="stop">No messages → error 400. Stop.</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">8</span>Open two database connections</div>
+          <ul>
+            <li><b>Admin</b> (can see everything): used for cars and dealer rules.</li>
+            <li>
+              <b>“As you”</b> (only with a real login token): used for your bookings; the database
+              shows it only your rows.
+            </li>
+          </ul>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">9</span>Did you tap “Manage Bookings”?</div>
+          <p>Checks whether your message is exactly “Help me manage my test-drive bookings”.</p>
+          <div class="yes">
+            Yes → look up your bookings right now (same as tool T3) and keep the result.
+          </div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">10</span>Is your message rude?</div>
+          <p>
+            Checked against a list of insults in English and Hinglish, including masked spellings
+            like “f**k” or “1d10t”.
+          </p>
+          <div class="yes">Yes → remember it (Rizz must reply calmly, no cards or menus).</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">11</span>Did you speak (voice mode)?</div>
+          <div class="yes">Yes → remember it (reply must be short and easy to say aloud).</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">12</span>Put together the AI's input</div>
+          <ol style="font-size: 14.5px; line-height: 1.38; padding-left: 20px">
+            <li>
+              Rizz's <b>rulebook</b> (who Rizz is, how to sell, booking rules, guardrails, reply
+              format).
+            </li>
+            <li><b>Today's date</b> in India, e.g. “Thursday, 17 December 2026”.</li>
+            <li>Your <b>chat history</b> + new message.</li>
+            <li>
+              Extra notes if needed: your bookings (step 9), “stay calm” (step 10), “keep it short
+              for voice” (step 11).
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="gut">➜</div>
+
+      <!-- ===== Column 3: AI loop ===== -->
+      <div class="col ai">
+        <div class="phase"><b>Part 3 · Server + AI</b><span>The thinking loop</span></div>
+
+        <div class="card">
+          <span class="warn">⚠</span>
+          <div class="h"><span class="n">13</span>Ask the AI</div>
+          <p>
+            Sends everything to the AI model through OpenRouter, together with the list of 3 tools
+            it may use.
+          </p>
+          <p>Setting: low creativity (0.2). No time limit. No “JSON only” mode.</p>
+          <div class="tech">model: CHAT_MODEL (default openai/gpt-5.6-luna)</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">14</span>Did the AI service respond OK?</div>
+          <div class="stop">No → error 502, with the AI provider's raw error text. Stop.</div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">15</span>Does the AI want to look something up?</div>
+          <div class="no">No → its text is the final answer. Go to step 18.</div>
+          <div class="yes">Yes → go to step 16.</div>
+          <p class="ex" style="margin-top: 4px">
+            For our example it asks to search cars: SUV, up to ₹20 lakh, colour black.
+          </p>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">16</span>Run the lookups</div>
+          <p>
+            Every tool the AI asked for runs at the same time (see T1–T3 →). Each result is added to
+            the conversation so the AI can read it.
+          </p>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <span class="warn">⚠ C</span>
+          <div class="h"><span class="n">17</span>Fewer than 4 rounds used?</div>
+          <div class="yes">Yes → back to step 13; the AI now sees the results.</div>
+          <div class="stop">No → the loop ends with <b>no answer text</b>. Go to step 18.</div>
+        </div>
+        <div class="loopback">
+          ↻ Steps 13 → 17 repeat at most 4 times. In a normal reply: round 1 = lookup, round 2 =
+          answer.
+        </div>
+      </div>
+
+      <div class="gut">⇄</div>
+
+      <!-- ===== Column 4: tools ===== -->
+      <div class="col ai">
+        <div class="phase"><b>The 3 tools</b><span>What a lookup does</span></div>
+
+        <div class="card">
+          <span class="warn">⚠ B</span>
+          <div class="h"><span class="n">T1</span>Find cars</div>
+          <p>
+            The AI can give: a description (“good for hills”), make, model, city, colour, fuel,
+            gearbox, body type, seats, maximum price, stock status.
+          </p>
+          <div class="sub">
+            <p>
+              <b>Path A: search by meaning</b> (used when there's a description and no make/model)
+            </p>
+            <ul>
+              <li>The description is turned into numbers (an “embedding”, by OpenRouter).</li>
+              <li>
+                The database finds the <b>8</b> closest cars, applying the filters except colour.
+              </li>
+              <li>Colour is then checked on those 8 only.</li>
+              <li>
+                None in that colour → “0 exact matches, colour missing” + 5 closest cars. Otherwise
+                the top 5.
+              </li>
+            </ul>
+          </div>
+          <div class="sub">
+            <p><b>Path B: search by filters</b> (everything else)</p>
+            <ul>
+              <li>Database filters, then sorted <b>cheapest first</b>, max 5 cars.</li>
+              <li>
+                0 found and colour or city given → search again without colour (or without city) →
+                “0 exact matches” + those alternatives.
+              </li>
+            </ul>
+          </div>
+          <p style="margin-top: 5px">Every car found is remembered for this message.</p>
+          <p class="ex">Example result: “0 black SUVs under ₹20 lakh; here are 5 other SUVs.”</p>
+        </div>
+        <div class="down">&nbsp;</div>
+        <div class="card">
+          <div class="h"><span class="n">T2</span>Check dealer rules</div>
+          <ul>
+            <li>The question is turned into numbers (embedding).</li>
+            <li>
+              The database returns the <b>4</b> closest policy paragraphs (financing, refunds,
+              warranty, trade-in…).
+            </li>
+            <li>
+              Each paragraph's document and section name is remembered as a possible “Source”.
+            </li>
+          </ul>
+        </div>
+        <div class="down">&nbsp;</div>
+        <div class="card">
+          <div class="h"><span class="n">T3</span>My test drives</div>
+          <ul>
+            <li>Not signed in → answers “not signed in”.</li>
+            <li>
+              Signed in → checks your login, reads <b>only your</b> bookings, adds car names, and
+              makes short Booking IDs (TD-1A2B3C4D).
+            </li>
+            <li>Past dates are marked “past”.</li>
+            <li>Returns the booking you named, or your upcoming drives + up to 5 others.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="gut">➜</div>
+
+      <!-- ===== Column 5: server, checking the answer ===== -->
+      <div class="col server">
+        <div class="phase"><b>Part 4 · Our server</b><span>Checking the AI's answer</span></div>
+
+        <div class="card">
+          <span class="warn">⚠</span>
+          <div class="h"><span class="n">18</span>Read the AI's answer</div>
+          <p>Expected format: opener, car IDs, follow-up question, sources, booking request.</p>
+          <div class="no">
+            Not in that format → the whole text becomes the follow-up (can show raw code-like text).
+          </div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">19</span>Pick the cars to show</div>
+          <ul>
+            <li>Only cars the AI chose <b>and</b> the search really found.</li>
+            <li>The AI sent an empty list → no cards.</li>
+            <li>The AI sent no list at all → every car found.</li>
+          </ul>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">20</span>Check any booking request</div>
+          <ul>
+            <li>
+              Keeps only valid values: type (book / reschedule / cancel / view), date, city, Booking
+              ID.
+            </li>
+            <li>“Book” only if the car exists <b>and is available</b>; otherwise it's dropped.</li>
+            <li>Showroom defaults to the car's city.</li>
+          </ul>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">21</span>Was it the “Manage Bookings” tap?</div>
+          <div class="yes">
+            Yes → keep a “book” form if the AI opened one; otherwise show your bookings list if
+            you're a guest, the lookup failed, or you have upcoming drives.
+          </div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">22</span>Was the message rude?</div>
+          <div class="yes">
+            Yes → remove car cards and the bookings list. A real request (“just cancel it”) keeps
+            its form.
+          </div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">23</span>Is a booking form being shown?</div>
+          <div class="yes">
+            Yes → remove car cards (the form shows the car), and remove “tap the card” text. A
+            bookings list has no follow-up question.
+          </div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <span class="warn">⚠ D</span>
+          <div class="h"><span class="n">24</span>Choose the Sources</div>
+          <p>
+            The AI's listed sources, or if it listed none, <b>every</b> rule paragraph looked up.
+            Never checked.
+          </p>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <span class="warn">⚠ D</span>
+          <div class="h"><span class="n">25</span>Send the reply back</div>
+          <p>
+            Opener, follow-up, both joined, cars (full rows <b>incl. private owner reviews</b>),
+            sources, booking request, tools used.
+          </p>
+          <div class="stop">
+            Anything crashed anywhere → error 500 with the internal error message.
+          </div>
+        </div>
+      </div>
+
+      <div class="gut">➜</div>
+
+      <!-- ===== Column 6: phone, showing ===== -->
+      <div class="col phone">
+        <div class="phase"><b>Part 5 · Your phone</b><span>Showing the reply</span></div>
+
+        <div class="card q">
+          <div class="h"><span class="n">26</span>Did it fail?</div>
+          <p>Each failure becomes a friendly bubble with <b>Try again</b>:</p>
+          <ul>
+            <li>no reply in 60 s → “taking too long”</li>
+            <li>no connection → “couldn't reach Rizz”</li>
+            <li>too many requests → “getting a lot of questions”</li>
+            <li>login expired → “session has expired”</li>
+            <li>any server error → “ran into a problem”</li>
+          </ul>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">27</span>Read the reply</div>
+          <p>
+            Picks out the opener, follow-up, sources (duplicates removed), cars and booking request.
+          </p>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">28</span>Refresh the cars</div>
+          <p>
+            Re-reads each car live from the database (safe columns only). Cars that no longer exist
+            are dropped.
+          </p>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">29</span>Re-check the booking request</div>
+          <p>A “book” form is kept only if the car is live <b>and</b> available right now.</p>
+        </div>
+        <div class="down">↓</div>
+        <div class="card q">
+          <div class="h"><span class="n">30</span>What kind of reply is it?</div>
+          <div class="yes">
+            Booking form → text (or “Sure, you can do that right here.”) + form, no cards.
+          </div>
+          <div class="stop">No text and no cars → “Rizz AI didn't have an answer” + Try again.</div>
+          <div class="no">
+            Otherwise → text (or “Here are the closest matches for you:”) + cards.
+          </div>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <div class="h"><span class="n">31</span>You see Rizz's reply</div>
+          <p>Opener → car cards → follow-up question → booking form → Sources.</p>
+          <p>In voice mode Rizz also reads it aloud, sentence by sentence.</p>
+          <p class="ex">
+            “We don't have a black SUV under ₹20 lakh right now, but here are our closest options:”
+            [cards] “Would other colours work for you?”
+          </p>
+        </div>
+        <div class="down">↓</div>
+        <div class="card">
+          <span class="warn">⚠ E</span>
+          <div class="h"><span class="n">32</span>If you use a booking form</div>
+          <ul>
+            <li>
+              Guests sign in inside the form (the password goes only to Supabase, never to Rizz).
+            </li>
+            <li>The app saves the change with <b>your own login</b>.</li>
+            <li>
+              A receipt appears, and a note like “Booking confirmed: TD-1A2B3C4D” goes into the
+              history for your next message.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <div class="issues">
+        <h2>⚠ Known problems on this path</h2>
+        <ul>
+          <li>
+            <b class="tag">A</b
+            ><span
+              ><b>Fix first:</b> the server accepts any message type, so someone calling it directly
+              can add fake “rules” and change Rizz's behaviour (step 7).</span
+            >
+          </li>
+          <li>
+            <b class="tag">B</b
+            ><span
+              >Filter search returns the 5 <b>cheapest</b> cars, not the best; colour is checked
+              only within the top 8, so an existing black SUV can be missed (T1).</span
+            >
+          </li>
+          <li>
+            <b class="tag">C</b
+            ><span>If all 4 rounds are spent on lookups, there is no answer text (step 17).</span>
+          </li>
+          <li>
+            <b class="tag">D</b
+            ><span
+              >Sources are never checked and can be wrong. Private owner reviews are sent to the
+              phone (steps 24–25).</span
+            >
+          </li>
+          <li>
+            <b class="tag">E</b
+            ><span
+              >“Car is available” and “date within 60 days” are checked only in the app, not when
+              the booking is saved (step 32).</span
+            >
+          </li>
+          <li>
+            <b class="tag">⚠</b
+            ><span
+              >No time limit on AI calls (13). Raw technical errors are shown to callers (14, 25).
+              Text that isn't in the expected format is shown as-is (18).</span
+            >
+          </li>
+        </ul>
+      </div>
+      <div class="notes">
+        <h2>Good to know</h2>
+        <ul>
+          <li>
+            Rizz never books, moves or cancels anything itself. It only opens a form; you confirm it
+            with your own login.
+          </li>
+          <li>
+            Cars are checked twice (step 19 on the server, step 28 in the app), so Rizz can't show a
+            car that doesn't exist.
+          </li>
+          <li>
+            Not built yet: hybrid search (meaning + keywords combined), re-ranking, replies that
+            type out live, notifications.
+          </li>
+          <li>
+            Not visible in the code: the database search functions, table rules and how the data was
+            turned into embeddings.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </body>
+</html>
