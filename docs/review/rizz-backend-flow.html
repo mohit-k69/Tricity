@@ -1,0 +1,1616 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @page {
+        size: 1980px 1440px;
+        margin: 0;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #f2f2f2;
+      }
+    </style>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" width="1980" height="1440" viewBox="0 0 1980 1440">
+      <defs>
+        <marker
+          id="ah"
+          markerWidth="10"
+          markerHeight="10"
+          refX="8.5"
+          refY="5"
+          orient="auto"
+          markerUnits="userSpaceOnUse"
+        >
+          <path d="M0,0 L10,5 L0,10 z" fill="#555" />
+        </marker>
+      </defs>
+      <rect width="1980" height="1440" fill="#f2f2f2" />
+      <text
+        x="60"
+        y="78"
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="50"
+        font-weight="800"
+        fill="#0d0d0d"
+        letter-spacing="-1"
+      >
+        Rizz AI Chatbot: Backend Flow
+      </text>
+      <text
+        x="1920"
+        y="78"
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="17"
+        font-weight="500"
+        fill="#666"
+        text-anchor="end"
+      >
+        From the moment a user asks a question until the AI answer is shown
+      </text>
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="800"
+        fill="#777"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="133.2">1 · REQUEST &amp; SETUP</tspan>
+      </text>
+      <rect x="185.0" y="165.0" width="270" height="50" rx="25.0" fill="#0d0d0d" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="19"
+        font-weight="700"
+        fill="#fff"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="196.7">User Asks Question</tspan>
+      </text>
+      <rect x="205.0" y="241.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="267.6">Add Chat History (last 16)</tspan>
+      </text>
+      <rect x="205.0" y="303.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="329.6">Send to Chat Server</tspan>
+      </text>
+      <polygon points="320,370.0 420.0,410 320,450.0 220.0,410" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="406.0">Server Keys</tspan>
+        <tspan x="320" y="424.9">Set?</tspan>
+      </text>
+      <rect
+        x="465.0"
+        y="389.0"
+        width="140"
+        height="42"
+        rx="5"
+        fill="#ffffff"
+        stroke="#1a1a1a"
+        stroke-width="2"
+        stroke-dasharray="6 4"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="600"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="535" y="415.6">Error 500</tspan>
+      </text>
+      <rect x="205.0" y="475.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="501.6">Read Last 20 Messages</tspan>
+      </text>
+      <polygon points="320,542.0 420.0,582 320,622.0 220.0,582" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="578.0">Messages</tspan>
+        <tspan x="320" y="596.9">Found?</tspan>
+      </text>
+      <rect
+        x="465.0"
+        y="561.0"
+        width="140"
+        height="42"
+        rx="5"
+        fill="#ffffff"
+        stroke="#1a1a1a"
+        stroke-width="2"
+        stroke-dasharray="6 4"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="600"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="535" y="587.6">Error 400</tspan>
+      </text>
+      <rect x="205.0" y="647.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="673.6">Connect Database</tspan>
+      </text>
+      <rect x="15.0" y="632.0" width="140" height="32" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="85" y="652.7">Admin Access</tspan>
+      </text>
+      <rect x="15.0" y="672.0" width="140" height="32" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="85" y="692.7">Your Login Access</tspan>
+      </text>
+      <polygon points="320,718.0 425.0,758 320,798.0 215.0,758" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="754.0">Manage Bookings</tspan>
+        <tspan x="320" y="772.9">Tapped?</tspan>
+      </text>
+      <rect x="465.0" y="733.0" width="140" height="50" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="535" y="754.1">Pre-load</tspan>
+        <tspan x="535" y="772.4">My Bookings</tspan>
+      </text>
+      <polygon points="320,820.0 420.0,860 320,900.0 220.0,860" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="856.0">Rude</tspan>
+        <tspan x="320" y="874.9">Message?</tspan>
+      </text>
+      <rect x="15.0" y="835.0" width="140" height="50" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="85" y="856.1">Add Calm-Reply</tspan>
+        <tspan x="85" y="874.4">Note</tspan>
+      </text>
+      <polygon points="320,922.0 420.0,962 320,1002.0 220.0,962" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="958.0">Voice</tspan>
+        <tspan x="320" y="976.9">Mode?</tspan>
+      </text>
+      <rect x="465.0" y="937.0" width="140" height="50" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="535" y="958.1">Add Short-Reply</tspan>
+        <tspan x="535" y="976.4">Note</tspan>
+      </text>
+      <rect x="205.0" y="1041.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="320" y="1067.6">Build AI Prompt</tspan>
+      </text>
+      <rect x="15.0" y="1007.0" width="140" height="30" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="85" y="1026.7">Rulebook</tspan>
+      </text>
+      <rect x="15.0" y="1047.0" width="140" height="30" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="85" y="1066.7">Today's Date</tspan>
+      </text>
+      <rect x="15.0" y="1087.0" width="140" height="30" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="85" y="1106.7">Chat + Notes</tspan>
+      </text>
+      <polyline
+        points="320.0,215.0 320.0,241.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="320.0,283.0 320.0,303.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="320.0,345.0 320.0,370.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="420.0,410.0 465.0,410.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="442" y="405.2">No</tspan>
+      </text>
+      <polyline
+        points="320.0,450.0 320.0,475.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="342" y="467.2">Yes</tspan>
+      </text>
+      <polyline
+        points="320.0,517.0 320.0,542.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="420.0,582.0 465.0,582.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="442" y="577.2">No</tspan>
+      </text>
+      <polyline
+        points="320.0,622.0 320.0,647.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="342" y="639.2">Yes</tspan>
+      </text>
+      <polyline points="155.0,648.0 170.0,648.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="155.0,688.0 170.0,688.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="170.0,648.0 170.0,688.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline
+        points="170.0,668.0 205.0,668.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="320.0,689.0 320.0,718.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="425.0,758.0 465.0,758.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="445" y="753.2">Yes</tspan>
+      </text>
+      <polyline
+        points="535.0,783.0 535.0,812.0 320.0,812.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="320.0,798.0 320.0,820.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="end"
+      >
+        <tspan x="308" y="817.2">No</tspan>
+      </text>
+      <polyline
+        points="220.0,860.0 155.0,860.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="188" y="855.2">Yes</tspan>
+      </text>
+      <polyline
+        points="85.0,885.0 85.0,914.0 320.0,914.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="320.0,900.0 320.0,922.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="342" y="919.2">No</tspan>
+      </text>
+      <polyline
+        points="420.0,962.0 465.0,962.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="442" y="957.2">Yes</tspan>
+      </text>
+      <polyline
+        points="535.0,987.0 535.0,1014.0 320.0,1014.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="320.0,1002.0 320.0,1041.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="end"
+      >
+        <tspan x="308" y="1021.2">No</tspan>
+      </text>
+      <polyline points="155.0,1022.0 170.0,1022.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="155.0,1062.0 170.0,1062.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="155.0,1102.0 170.0,1102.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="170.0,1022.0 170.0,1102.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline
+        points="170.0,1062.0 205.0,1062.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="800"
+        fill="#777"
+        text-anchor="middle"
+      >
+        <tspan x="1025" y="133.2">2 · AI THINKING &amp; LOOKUPS</tspan>
+      </text>
+      <rect x="890.0" y="180.0" width="270" height="50" rx="5" fill="#0d0d0d" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="18"
+        font-weight="700"
+        fill="#fff"
+        text-anchor="middle"
+      >
+        <tspan x="1025" y="211.3">AI Model (OpenRouter)</tspan>
+      </text>
+      <polyline
+        points="435.0,1062.0 625.0,1062.0 625.0,152.0 1025.0,152.0 1025.0,180.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polygon points="1025,250.0 1125.0,290 1025,330.0 925.0,290" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1025" y="286.0">AI</tspan>
+        <tspan x="1025" y="304.9">Responded?</tspan>
+      </text>
+      <rect
+        x="1215.0"
+        y="269.0"
+        width="150"
+        height="42"
+        rx="5"
+        fill="#ffffff"
+        stroke="#1a1a1a"
+        stroke-width="2"
+        stroke-dasharray="6 4"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="600"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1290" y="295.6">Error 502</tspan>
+      </text>
+      <polygon points="1025,348.0 1125.0,388 1025,428.0 925.0,388" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1025" y="384.0">Needs a</tspan>
+        <tspan x="1025" y="402.9">Lookup?</tspan>
+      </text>
+      <rect x="905.0" y="453.0" width="240" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1025" y="479.6">Run Tools in Parallel</tspan>
+      </text>
+      <polyline
+        points="1025.0,230.0 1025.0,250.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1125.0,290.0 1215.0,290.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="1150" y="285.2">No</tspan>
+      </text>
+      <polyline
+        points="1025.0,330.0 1025.0,348.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="1047" y="348.2">Yes</tspan>
+      </text>
+      <polyline
+        points="1025.0,428.0 1025.0,453.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="1047" y="445.2">Yes</tspan>
+      </text>
+      <rect x="665.0" y="532.0" width="330" height="40" rx="5" fill="#0d0d0d" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="18"
+        font-weight="700"
+        fill="#fff"
+        text-anchor="middle"
+      >
+        <tspan x="830" y="558.3">Search Cars</tspan>
+      </text>
+      <rect x="1017.5" y="532.0" width="165" height="40" rx="5" fill="#0d0d0d" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="18"
+        font-weight="700"
+        fill="#fff"
+        text-anchor="middle"
+      >
+        <tspan x="1100" y="558.3">Search Policies</tspan>
+      </text>
+      <rect x="1207.5" y="532.0" width="165" height="40" rx="5" fill="#0d0d0d" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="18"
+        font-weight="700"
+        fill="#fff"
+        text-anchor="middle"
+      >
+        <tspan x="1290" y="558.3">My Bookings</tspan>
+      </text>
+      <polyline points="1025.0,495.0 1025.0,510.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="830.0,510.0 1290.0,510.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline
+        points="830.0,510.0 830.0,532.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1100.0,510.0 1100.0,532.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1290.0,510.0 1290.0,532.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polygon points="830,595.0 915.0,630 830,665.0 745.0,630" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="830" y="626.2">Search by</tspan>
+        <tspan x="830" y="643.9">Meaning?</tspan>
+      </text>
+      <polyline
+        points="830.0,572.0 830.0,595.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <rect x="665.0" y="692.0" width="160" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="745" y="717.1">Create Embedding</tspan>
+      </text>
+      <rect x="665.0" y="752.0" width="160" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="745" y="777.1">Vector Search Top 8</tspan>
+      </text>
+      <rect x="665.0" y="812.0" width="160" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="745" y="837.1">Check Colour</tspan>
+      </text>
+      <rect x="665.0" y="869.0" width="160" height="46" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="745" y="888.2">Top 5 or</tspan>
+        <tspan x="745" y="905.9">Closest 5</tspan>
+      </text>
+      <polyline
+        points="745.0,630.0 745.0,630.0 745.0,692.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="end"
+      >
+        <tspan x="722" y="629.2">Yes</tspan>
+      </text>
+      <polyline
+        points="745.0,732.0 745.0,752.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="745.0,792.0 745.0,812.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="745.0,852.0 745.0,869.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <rect x="835.0" y="692.0" width="160" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="915" y="717.1">Filter Search</tspan>
+      </text>
+      <rect x="835.0" y="752.0" width="160" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="915" y="777.1">Cheapest 5 Cars</tspan>
+      </text>
+      <polygon points="915,819.0 990.0,852 915,885.0 840.0,852" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="915" y="848.4">Zero</tspan>
+        <tspan x="915" y="865.4">Results?</tspan>
+      </text>
+      <rect x="835.0" y="917.0" width="160" height="46" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="915" y="936.2">Retry Without</tspan>
+        <tspan x="915" y="953.9">Colour / City</tspan>
+      </text>
+      <polyline
+        points="915.0,630.0 915.0,630.0 915.0,692.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="938" y="629.2">No</tspan>
+      </text>
+      <polyline
+        points="915.0,732.0 915.0,752.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="915.0,792.0 915.0,819.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="915.0,885.0 915.0,917.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="935" y="907.2">Yes</tspan>
+      </text>
+      <rect x="1017.5" y="610.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1100" y="635.1">Create Embedding</tspan>
+      </text>
+      <rect x="1017.5" y="670.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1100" y="695.1">Vector Search Top 4</tspan>
+      </text>
+      <rect x="1017.5" y="730.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1100" y="755.1">Save as Sources</tspan>
+      </text>
+      <polyline
+        points="1100.0,572.0 1100.0,610.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1100.0,650.0 1100.0,670.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1100.0,710.0 1100.0,730.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polygon points="1290,597.0 1365.0,630 1290,663.0 1215.0,630" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1290" y="626.2">Signed</tspan>
+        <tspan x="1290" y="643.9">In?</tspan>
+      </text>
+      <rect x="1207.5" y="702.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1290" y="727.1">Read My Bookings</tspan>
+      </text>
+      <rect x="1207.5" y="762.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1290" y="787.1">Add Car Names</tspan>
+      </text>
+      <rect x="1207.5" y="822.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="14.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1290" y="847.1">Make Booking IDs</tspan>
+      </text>
+      <polyline
+        points="1290.0,572.0 1290.0,597.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1290.0,663.0 1290.0,702.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="1310" y="685.2">Yes</tspan>
+      </text>
+      <polyline
+        points="1290.0,742.0 1290.0,762.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1290.0,802.0 1290.0,822.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline points="745.0,915.0 745.0,1000.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="915.0,963.0 915.0,1000.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline
+        points="990.0,852.0 1006.0,852.0 1006.0,1000.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="998" y="847.2">No</tspan>
+      </text>
+      <polyline points="1100.0,770.0 1100.0,1000.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="1290.0,862.0 1290.0,1000.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline
+        points="1365.0,630.0 1388.0,630.0 1388.0,1000.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="1372" y="625.2">No</tspan>
+      </text>
+      <polyline points="745.0,1000.0 1388.0,1000.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <rect x="905.0" y="1035.0" width="240" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1025" y="1061.6">Send Results to AI</tspan>
+      </text>
+      <polyline
+        points="1025.0,1000.0 1025.0,1035.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polygon points="1025,1110.0 1130.0,1150 1025,1190.0 920.0,1150" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1025" y="1146.0">Fewer than</tspan>
+        <tspan x="1025" y="1164.9">4 Rounds?</tspan>
+      </text>
+      <polyline
+        points="1025.0,1077.0 1025.0,1110.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <rect
+        x="1215.0"
+        y="1125.0"
+        width="150"
+        height="50"
+        rx="5"
+        fill="#ffffff"
+        stroke="#1a1a1a"
+        stroke-width="2"
+        stroke-dasharray="6 4"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1290" y="1146.1">Loop Ends,</tspan>
+        <tspan x="1290" y="1164.4">No Answer</tspan>
+      </text>
+      <polyline
+        points="1130.0,1150.0 1215.0,1150.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="1150" y="1145.2">No</tspan>
+      </text>
+      <polyline
+        points="920.0,1150.0 650.0,1150.0 650.0,215.0 890.0,215.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="700" y="1177.2">Yes: Ask AI Again</tspan>
+      </text>
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="800"
+        fill="#777"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="133.2">3 · CHECKING &amp; SENDING THE ANSWER</tspan>
+      </text>
+      <rect x="1535.0" y="367.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="393.6">Read AI Answer</tspan>
+      </text>
+      <polyline
+        points="1125.0,388.0 1535.0,388.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="1150" y="383.2">No: Answer Ready</tspan>
+      </text>
+      <polyline
+        points="1365.0,1150.0 1480.0,1150.0 1480.0,388.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+      />
+      <polyline
+        points="1480.0,388.0 1535.0,388.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polygon points="1650,434.0 1750.0,474 1650,514.0 1550.0,474" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="470.0">Valid</tspan>
+        <tspan x="1650" y="488.9">JSON?</tspan>
+      </text>
+      <rect x="1792.5" y="454.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1875" y="479.2">Use Raw Text</tspan>
+      </text>
+      <rect x="1535.0" y="541.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="567.6">Keep Only Found Cars</tspan>
+      </text>
+      <polyline
+        points="1650.0,409.0 1650.0,434.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1750.0,474.0 1792.5,474.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="1768" y="469.2">No</tspan>
+      </text>
+      <polyline
+        points="1875.0,494.0 1875.0,522.0 1650.0,522.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1650.0,514.0 1650.0,541.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="end"
+      >
+        <tspan x="1630" y="535.2">Yes</tspan>
+      </text>
+      <polygon points="1650,610.0 1750.0,650 1650,690.0 1550.0,650" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="646.0">Booking</tspan>
+        <tspan x="1650" y="664.9">Request?</tspan>
+      </text>
+      <polyline
+        points="1650.0,583.0 1650.0,610.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polygon points="1650,712.0 1750.0,752 1650,792.0 1550.0,752" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="748.0">Car</tspan>
+        <tspan x="1650" y="766.9">Available?</tspan>
+      </text>
+      <polyline
+        points="1650.0,690.0 1650.0,712.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="1672" y="708.2">Yes</tspan>
+      </text>
+      <rect x="1792.5" y="732.0" width="165" height="40" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1875" y="757.2">Drop Request</tspan>
+      </text>
+      <polyline
+        points="1750.0,752.0 1792.5,752.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="1768" y="747.2">No</tspan>
+      </text>
+      <rect x="1535.0" y="815.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="841.6">Keep Booking Form</tspan>
+      </text>
+      <polyline
+        points="1650.0,792.0 1650.0,815.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="1672" y="807.2">Yes</tspan>
+      </text>
+      <polyline
+        points="1875.0,772.0 1875.0,876.0 1650.0,876.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1550.0,650.0 1475.0,650.0 1475.0,876.0 1650.0,876.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="1530" y="645.2">No</tspan>
+      </text>
+      <rect x="1535.0" y="919.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="945.6">Apply Overrides</tspan>
+      </text>
+      <polyline
+        points="1650.0,857.0 1650.0,919.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <rect x="1792.5" y="891.0" width="165" height="30" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1875" y="910.7">Manage Bookings Rule</tspan>
+      </text>
+      <rect x="1792.5" y="925.0" width="165" height="30" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1875" y="944.7">Rude Message Rule</tspan>
+      </text>
+      <rect x="1792.5" y="959.0" width="165" height="30" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1875" y="978.7">Booking Form Rule</tspan>
+      </text>
+      <polyline points="1792.5,906.0 1784.0,906.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="1792.5,940.0 1784.0,940.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="1792.5,974.0 1784.0,974.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline points="1784.0,906.0 1784.0,974.0" fill="none" stroke="#555" stroke-width="2.2" />
+      <polyline
+        points="1784.0,940.0 1765.0,940.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <rect x="1535.0" y="981.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="1007.6">Attach Sources</tspan>
+      </text>
+      <rect x="1535.0" y="1041.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="1067.6">Send Reply to App</tspan>
+      </text>
+      <rect x="1535.0" y="1101.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="1127.6">Re-check Cars Live</tspan>
+      </text>
+      <rect x="1535.0" y="1161.0" width="230" height="42" rx="4" fill="#e3e3e3" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="16"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="1187.6">Re-check Booking Form</tspan>
+      </text>
+      <polyline
+        points="1650.0,961.0 1650.0,981.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1650.0,1023.0 1650.0,1041.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1650.0,1083.0 1650.0,1101.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polyline
+        points="1650.0,1143.0 1650.0,1161.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <polygon points="1650,1230.0 1750.0,1270 1650,1310.0 1550.0,1270" fill="#dcdcdc" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15.5"
+        font-weight="500"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="1266.0">Anything</tspan>
+        <tspan x="1650" y="1284.9">to Show?</tspan>
+      </text>
+      <polyline
+        points="1650.0,1203.0 1650.0,1230.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <rect
+        x="1792.5"
+        y="1245.0"
+        width="165"
+        height="50"
+        rx="5"
+        fill="#ffffff"
+        stroke="#1a1a1a"
+        stroke-width="2"
+        stroke-dasharray="6 4"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#1a1a1a"
+        text-anchor="middle"
+      >
+        <tspan x="1875" y="1266.1">Show Error</tspan>
+        <tspan x="1875" y="1284.4">+ Try Again</tspan>
+      </text>
+      <polyline
+        points="1750.0,1270.0 1792.5,1270.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="middle"
+      >
+        <tspan x="1768" y="1265.2">No</tspan>
+      </text>
+      <rect x="1515.0" y="1345.0" width="270" height="50" rx="25.0" fill="#0d0d0d" />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="19"
+        font-weight="700"
+        fill="#fff"
+        text-anchor="middle"
+      >
+        <tspan x="1650" y="1376.7">AI Answer Shown</tspan>
+      </text>
+      <polyline
+        points="1650.0,1310.0 1650.0,1345.0"
+        fill="none"
+        stroke="#555"
+        stroke-width="2.2"
+        marker-end="url(#ah)"
+      />
+      <text
+        font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="15"
+        font-weight="600"
+        fill="#222"
+        text-anchor="start"
+      >
+        <tspan x="1672" y="1327.2">Yes</tspan>
+      </text>
+    </svg>
+  </body>
+</html>
